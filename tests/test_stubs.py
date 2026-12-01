@@ -263,3 +263,148 @@ def test_cache_never_serves_eval_result_without_include_eval(loader, order):
             assert set(out) == {"train", "val"}
             assert all(part.index.max() < val_end for part in out.values())
             assert [end for _, end in new_calls] == [val_end]
+
+
+# --- initial position per split ------------------------------------------------------------
+
+def initial_position(env, seed):
+    np.random.seed(seed)  # the library draws the random initial position from the global np.random
+    env.reset(seed=seed)
+    return env.unwrapped.historical_info["position", 0]
+
+
+def test_val_starts_flat_train_random(loader):
+    cfg = small_cfg()
+    val_env, train_env = envs.make_env(cfg, "val"), envs.make_env(cfg, "train")
+    seeds = range(10)
+    assert [initial_position(val_env, s) for s in seeds] == [0] * len(seeds)
+    for _ in range(3):  # repeated resets without reseeding
+        val_env.reset()
+        assert val_env.unwrapped.historical_info["position", 0] == 0
+    assert len({initial_position(train_env, s) for s in seeds}) > 1
+
+
+def test_val_without_flat_position_raises(loader):
+    cfg = small_cfg()
+    cfg["env"]["positions"] = [-1, 0.5, 1]
+    with pytest.raises(ValueError):
+        envs.make_env(cfg, "val")
+    envs.make_env(cfg, "train")  # train keeps the random start, 0 not required
+
+
+# --- eval normalisation from the saved normalizer.json ---------------------------------------
+
+def eval_obs(env):
+    """Feature columns (float64) the env builds its observations from, one row per eval candle."""
+    return env.unwrapped.df[splits.feature_names(small_cfg())].to_numpy()
+
+
+def test_eval_uses_saved_normalizer_json(loader, tmp_path):
+    cfg = small_cfg()
+    names = splits.feature_names(cfg)
+    train_stats = splits.get_splits(cfg)["train"].attrs["norm_stats"]
+    raw_eval = splits.get_splits(small_cfg(normalize=False), include_eval=True)["eval"][names]
+    n_calls = len(loader.calls)
+
+    # deliberately different stats: the env must use the JSON, not the in-process train stats
+    fake = {"mean": {k: v + 1.0 for k, v in train_stats["mean"].items()},
+            "std": {k: v * 2.0 for k, v in train_stats["std"].items()}}
+    path = tmp_path / "normalizer.json"
+    splits.save_norm_stats(fake, path)
+    assert splits.load_norm_stats(path) == fake
+    env = envs.make_env(small_cfg(normalizer_path=str(path)), "eval")
+    expected = (raw_eval - pd.Series(fake["mean"])) / pd.Series(fake["std"])
+    np.testing.assert_allclose(eval_obs(env), expected[names].to_numpy(), rtol=1e-12, atol=1e-12)
+    in_process = splits.get_splits(cfg, include_eval=True)["eval"][names].to_numpy()
+    assert not np.allclose(eval_obs(env), in_process)
+    obs, _ = env.reset(seed=0)  # observations are these features cast to float32
+    np.testing.assert_allclose(obs[: len(names)], expected[names].to_numpy()[0], rtol=1e-6)
+    np.testing.assert_allclose(env.unwrapped._obs_array[:, : len(names)], expected[names].to_numpy(), rtol=1e-6)
+
+    # the real train-fitted stats saved to JSON -> the train-fitted normalisation
+    splits.save_norm_stats(train_stats, path)
+    env = envs.make_env(small_cfg(normalizer_path=str(path)), "eval")
+    np.testing.assert_allclose(eval_obs(env), in_process, rtol=1e-12, atol=1e-12)
+    assert all(end == EVAL_END for _, end in loader.calls[n_calls:])
+
+
+def test_eval_normalizer_path_required_and_checked(loader, tmp_path):
+    with pytest.raises(ValueError, match="normalizer_path"):
+        envs.make_env(small_cfg(), "eval")
+    stats = {"mean": {"feature_close": 0.0}, "std": {"feature_close": 1.0}}
+    path = tmp_path / "normalizer.json"
+    splits.save_norm_stats(stats, path)
+    with pytest.raises(ValueError, match="do not match"):
+        envs.make_env(small_cfg(normalizer_path=str(path)), "eval")
+    assert not loader.calls  # validation fails before any data is loaded
+    envs.make_env(small_cfg(normalize=False), "eval")  # no normalizer needed without normalize
+
+
+def test_train_val_envs_never_load_eval(loader, tmp_path):
+    cfg = small_cfg(normalizer_path=str(tmp_path / "unused.json"))
+    for split in ("train", "val"):
+        envs.make_env(cfg, split)
+    assert all(end <= ts(cfg["data"]["val_end"]) for _, end in loader.calls)
+
+
+# --- normaliser JSON validation ---------------------------------------------------------------
+
+@pytest.mark.parametrize("bad", [
+    {"mean": {"feature_close": 0.0}, "std": {"feature_close": 0.0}},            # std == 0
+    {"mean": {"feature_close": 0.0}, "std": {"feature_close": -1.0}},           # std < 0
+    {"mean": {"feature_close": float("nan")}, "std": {"feature_close": 1.0}},   # non-finite
+    {"mean": {"feature_close": float("inf")}, "std": {"feature_close": 1.0}},
+    {"mean": {"feature_close": "0.1"}, "std": {"feature_close": 1.0}},          # not a number
+    {"mean": [0.0], "std": {"feature_close": 1.0}},                             # malformed section
+    {"mean": {}, "std": {}},                                                    # empty
+    {"mean": {"feature_close": 0.0}},                                           # missing key
+])
+def test_load_norm_stats_rejects_invalid(tmp_path, bad):
+    import json
+    path = tmp_path / "normalizer.json"
+    path.write_text(json.dumps(bad))
+    with pytest.raises(ValueError):
+        splits.load_norm_stats(path)
+
+
+def test_eval_rejects_zero_std_normalizer(loader, tmp_path):
+    names = splits.feature_names(small_cfg())
+    path = tmp_path / "normalizer.json"
+    splits.save_norm_stats({"mean": {n: 0.0 for n in names}, "std": {n: 0.0 for n in names}}, path)
+    with pytest.raises(ValueError, match="std"):
+        envs.make_env(small_cfg(normalizer_path=str(path)), "eval")
+    assert not loader.calls
+
+
+# --- max_episode_duration applies to train only ----------------------------------------------
+
+def episode_length_and_start(env, seed):
+    np.random.seed(seed)
+    env.reset(seed=seed)
+    steps, done = 0, False
+    while not done:
+        _, _, terminated, truncated, _ = env.step(1)
+        steps += 1
+        done = terminated or truncated
+    hist = env.unwrapped.historical_info
+    assert len(hist) == steps + 1  # reset row + one row per step
+    return len(hist), hist["idx", 0]
+
+
+def test_max_episode_duration_only_for_train(loader, tmp_path):
+    cfg = small_cfg(normalizer_path=str(tmp_path / "normalizer.json"))
+    cfg["env"]["max_episode_duration"] = 48
+    train = [episode_length_and_start(envs.make_env(cfg, "train"), s) for s in range(5)]
+    # library truncates at _step >= max_episode_duration - 1: 48 history rows (reset + 47 steps)
+    assert {n for n, _ in train} == {48}
+    assert len({start for _, start in train}) > 1
+
+    val_env = envs.make_env(cfg, "val")
+    n_val = len(splits.get_splits(cfg)["val"])
+    for seed in range(3):
+        assert episode_length_and_start(val_env, seed) == (n_val, 0)
+
+    splits.save_norm_stats(splits.get_splits(cfg)["train"].attrs["norm_stats"], cfg["data"]["normalizer_path"])
+    eval_env = envs.make_env(cfg, "eval")
+    assert eval_env.unwrapped.max_episode_duration == "max"
+    assert episode_length_and_start(eval_env, 0) == (len(eval_env.unwrapped.df), 0)

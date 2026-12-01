@@ -176,3 +176,37 @@ def get_splits(cfg, include_eval: bool = False) -> dict[str, pd.DataFrame]:
     """
     data_key = json.dumps(cfg["data"], sort_keys=True, default=str)
     return {name: part.copy() for name, part in _build_splits(data_key, bool(include_eval)).items()}
+
+
+# --- normaliser stats on disk --------------------------------------------------------------
+
+def save_norm_stats(stats: dict, path) -> None:
+    """Write train-fitted z-score stats {"mean": {feature: float}, "std": {feature: float}} as JSON.
+
+    Same structure as df.attrs["norm_stats"]; the training run saves it as normalizer.json.
+    """
+    out = {key: {name: float(value) for name, value in stats[key].items()} for key in ("mean", "std")}
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(out, indent=2))
+
+
+def load_norm_stats(path) -> dict:
+    """Read stats written by save_norm_stats."""
+    raw = json.loads(Path(path).read_text())
+    if not isinstance(raw, dict) or set(raw) != {"mean", "std"}:
+        raise ValueError(f"{path}: expected a JSON object with exactly the keys 'mean' and 'std'")
+    out = {}
+    for key in ("mean", "std"):
+        section = raw[key]
+        if not isinstance(section, dict) or not section:
+            raise ValueError(f"{path}: {key!r} must be a non-empty object {{feature: number}}")
+        values = {}
+        for name, value in section.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not np.isfinite(value):
+                raise ValueError(f"{path}: {key}[{name!r}] = {value!r} is not a finite number")
+            if key == "std" and value <= 0:
+                raise ValueError(f"{path}: std[{name!r}] = {value!r} must be > 0")
+            values[name] = float(value)
+        out[key] = values
+    return out
