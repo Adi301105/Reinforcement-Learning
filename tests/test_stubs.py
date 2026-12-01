@@ -4,6 +4,7 @@ Offline: `splits._load_raw` is monkeypatched with a synthetic hourly OHLCV frame
 The single `network` test downloads real data and is deselected by default.
 """
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -349,7 +350,7 @@ def test_train_val_envs_never_load_eval(loader, tmp_path):
 
 # --- normaliser JSON validation ---------------------------------------------------------------
 
-@pytest.mark.parametrize("bad", [
+INVALID_NORM_STATS = [
     {"mean": {"feature_close": 0.0}, "std": {"feature_close": 0.0}},            # std == 0
     {"mean": {"feature_close": 0.0}, "std": {"feature_close": -1.0}},           # std < 0
     {"mean": {"feature_close": float("nan")}, "std": {"feature_close": 1.0}},   # non-finite
@@ -358,19 +359,50 @@ def test_train_val_envs_never_load_eval(loader, tmp_path):
     {"mean": [0.0], "std": {"feature_close": 1.0}},                             # malformed section
     {"mean": {}, "std": {}},                                                    # empty
     {"mean": {"feature_close": 0.0}},                                           # missing key
-])
+]
+
+
+@pytest.mark.parametrize("bad", INVALID_NORM_STATS)
 def test_load_norm_stats_rejects_invalid(tmp_path, bad):
-    import json
     path = tmp_path / "normalizer.json"
     path.write_text(json.dumps(bad))
     with pytest.raises(ValueError):
         splits.load_norm_stats(path)
 
 
+@pytest.mark.parametrize("bad", INVALID_NORM_STATS)
+def test_save_norm_stats_rejects_invalid_without_writing(tmp_path, bad):
+    path = tmp_path / "sub" / "normalizer.json"
+    with pytest.raises(ValueError):
+        splits.save_norm_stats(bad, path)
+    assert not path.exists()
+    assert not path.parent.exists()  # validation runs before the directory is created
+
+    valid = {"mean": {"feature_close": 0.5}, "std": {"feature_close": 2.0}}
+    splits.save_norm_stats(valid, path)
+    before = path.read_bytes()
+    with pytest.raises(ValueError):
+        splits.save_norm_stats(bad, path)
+    assert path.read_bytes() == before
+    assert splits.load_norm_stats(path) == valid
+
+
+def test_save_norm_stats_accepts_numpy_and_int_values(tmp_path):
+    stats = {"mean": {"a": np.float32(0.25), "b": np.float64(-1.5), "c": np.int64(3), "d": 2},
+             "std": {"a": np.float32(0.5), "b": np.float64(2.0), "c": np.int64(4), "d": 1}}
+    path = tmp_path / "normalizer.json"
+    splits.save_norm_stats(stats, path)
+    loaded = splits.load_norm_stats(path)
+    assert loaded == {"mean": {"a": 0.25, "b": -1.5, "c": 3.0, "d": 2.0},
+                      "std": {"a": 0.5, "b": 2.0, "c": 4.0, "d": 1.0}}
+    assert all(type(v) is float for section in loaded.values() for v in section.values())
+
+
 def test_eval_rejects_zero_std_normalizer(loader, tmp_path):
     names = splits.feature_names(small_cfg())
     path = tmp_path / "normalizer.json"
-    splits.save_norm_stats({"mean": {n: 0.0 for n in names}, "std": {n: 0.0 for n in names}}, path)
+    # written directly: save_norm_stats itself refuses std == 0
+    path.write_text(json.dumps({"mean": {n: 0.0 for n in names}, "std": {n: 0.0 for n in names}}))
     with pytest.raises(ValueError, match="std"):
         envs.make_env(small_cfg(normalizer_path=str(path)), "eval")
     assert not loader.calls
