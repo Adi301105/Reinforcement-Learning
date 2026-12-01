@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import warnings
 
 import numpy as np
 import torch
@@ -37,3 +38,15 @@ def get_device(name: str = "cpu") -> torch.device:
     if name == "auto":
         return torch.device("mps" if torch.backends.mps.is_available() else "cpu")
     raise ValueError(f"unknown device {name!r}, expected one of {DEVICES}")
+
+
+def relax_warnings() -> None:
+    """Restore normal warning handling (show each warning, never raise).
+
+    gym_trading_env.environments runs warnings.filterwarnings("error") on import, which turns
+    every warning in the process into an exception; a harmless torch/numpy warning would then
+    crash a training run. Call this at the start of training (train_dqn does), not at import.
+    simplefilter("default") is inserted at the FRONT of the filter list, so it overrides the
+    "error" filter while the remaining filters (Python's / torch's ignore filters) are kept.
+    """
+    warnings.simplefilter("default")

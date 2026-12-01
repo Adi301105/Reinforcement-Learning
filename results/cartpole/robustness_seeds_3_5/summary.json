@@ -1,0 +1,232 @@
+{
+  "env": "CartPole-v1",
+  "algo": "vanilla DQN",
+  "total_steps": 100000,
+  "seeds": [
+    3,
+    4,
+    5
+  ],
+  "threshold": 450.0,
+  "criterion": "best-snapshot test mean >= 450.0 for every seed",
+  "passed": true,
+  "eval": {
+    "every": 5000,
+    "episodes": 10,
+    "seeds": "1000+i"
+  },
+  "test": {
+    "episodes": 20,
+    "seeds": "10000+i"
+  },
+  "hyperparameters": {
+    "algo": "dqn",
+    "double": false,
+    "dueling": false,
+    "n_step": 1,
+    "hidden": [
+      128,
+      128
+    ],
+    "lr": 0.001,
+    "gamma": 0.99,
+    "batch_size": 128,
+    "buffer_size": 50000,
+    "learning_starts": 1000,
+    "train_freq": 1,
+    "target_update": 1000,
+    "eps_start": 1.0,
+    "eps_end": 0.05,
+    "eps_decay_steps": 10000,
+    "grad_clip": 10.0
+  },
+  "wall_time_s": 29.549304667001707,
+  "per_seed": {
+    "3": {
+      "seed": 3,
+      "wall_time_s": 28.244791041004646,
+      "n_episodes": 829,
+      "n_updates": 99001,
+      "best_step": 75000,
+      "best_eval_mean": 500.0,
+      "final_test": {
+        "mean": 500.0,
+        "std": 0.0,
+        "returns": [
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0
+        ]
+      },
+      "best_test": {
+        "mean": 500.0,
+        "std": 0.0,
+        "returns": [
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0
+        ]
+      },
+      "first_eval_ge_threshold": 35000
+    },
+    "4": {
+      "seed": 4,
+      "wall_time_s": 28.39608487499936,
+      "n_episodes": 695,
+      "n_updates": 99001,
+      "best_step": 35000,
+      "best_eval_mean": 500.0,
+      "final_test": {
+        "mean": 129.95,
+        "std": 6.192535829528967,
+        "returns": [
+          131.0,
+          126.0,
+          139.0,
+          123.0,
+          128.0,
+          128.0,
+          144.0,
+          130.0,
+          124.0,
+          126.0,
+          128.0,
+          139.0,
+          125.0,
+          121.0,
+          126.0,
+          131.0,
+          129.0,
+          125.0,
+          139.0,
+          137.0
+        ]
+      },
+      "best_test": {
+        "mean": 500.0,
+        "std": 0.0,
+        "returns": [
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0
+        ]
+      },
+      "first_eval_ge_threshold": 35000
+    },
+    "5": {
+      "seed": 5,
+      "wall_time_s": 28.091166707999946,
+      "n_episodes": 899,
+      "n_updates": 99001,
+      "best_step": 95000,
+      "best_eval_mean": 500.0,
+      "final_test": {
+        "mean": 479.2,
+        "std": 62.40721112179265,
+        "returns": [
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          289.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          295.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0
+        ]
+      },
+      "best_test": {
+        "mean": 500.0,
+        "std": 0.0,
+        "returns": [
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0,
+          500.0
+        ]
+      },
+      "first_eval_ge_threshold": 95000
+    }
+  },
+  "best_test_mean_across_seeds": 500.0,
+  "final_test_mean_across_seeds": 369.7166666666667,
+  "notes": "Robustness check: seeds 3-5 with the config adopted on seeds 0-2 (see ../summary.json notes); these seeds were not used for hyperparameter selection."
+}

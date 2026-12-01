@@ -1,0 +1,209 @@
+"""Tests for src/agents/dqn.py (vanilla DQN) and utils.relax_warnings (issue #1)."""
+
+import math
+import warnings
+
+import gymnasium as gym
+import numpy as np
+import pytest
+import torch
+
+from src import envs, splits
+from src.agents.dqn import DQNAgent, DQNConfig, ReplayBuffer, dqn_targets, train_dqn
+from src.utils import set_seed
+from tests.test_stubs import FakeLoader, small_cfg, synthetic_ohlcv
+
+
+def make_agent(obs_dim=4, n_actions=2, seed=0, **overrides):
+    set_seed(seed)
+    base = {"hidden": [16, 16], "batch_size": 8, "buffer_size": 1000, "learning_starts": 10,
+            "train_freq": 1, "target_update": 50, "eps_decay_steps": 100}
+    base.update(overrides)
+    return DQNAgent(obs_dim, n_actions, DQNConfig.from_cfg({"agent": base}, seed=seed))
+
+
+@pytest.fixture
+def loader(monkeypatch):
+    splits._build_splits.cache_clear()
+    fake = FakeLoader(synthetic_ohlcv())
+    monkeypatch.setattr(splits, "_load_raw", fake)
+    yield fake
+    splits._build_splits.cache_clear()
+
+
+# --- replay buffer / schedule ---------------------------------------------------------------
+
+def test_replay_buffer_wraparound_and_sample_shapes():
+    buf = ReplayBuffer(5, obs_dim=3, rng=np.random.default_rng(0))
+    for i in range(7):
+        buf.add(np.full(3, i), i, float(i), np.full(3, i + 1), i % 2 == 0)
+    assert len(buf) == 5 and buf.pos == 2
+    # slots 0,1 overwritten by transitions 5,6; slots 2..4 still hold 2..4
+    assert buf.action.tolist() == [5, 6, 2, 3, 4]
+    assert buf.obs[0].tolist() == [5, 5, 5] and buf.next_obs[1].tolist() == [7, 7, 7]
+    assert buf.terminated.tolist() == [0.0, 1.0, 1.0, 0.0, 1.0]
+    b = buf.sample(32)
+    assert b["obs"].shape == (32, 3) and b["next_obs"].shape == (32, 3)
+    assert b["action"].shape == b["reward"].shape == b["terminated"].shape == (32,)
+    assert b["obs"].dtype == np.float32 and b["action"].dtype == np.int64
+    assert set(b["action"].tolist()) <= {2, 3, 4, 5, 6}
+    # consistency: each sampled row is one stored transition
+    assert np.array_equal(b["reward"], b["action"].astype(np.float32))
+
+
+def test_epsilon_schedule_endpoints():
+    agent = make_agent(eps_start=1.0, eps_end=0.1, eps_decay_steps=100)
+    assert agent.epsilon(0) == pytest.approx(1.0)
+    assert agent.epsilon(50) == pytest.approx(0.55)
+    assert agent.epsilon(100) == pytest.approx(0.1)
+    assert agent.epsilon(10_000) == pytest.approx(0.1)
+
+
+# --- targets / truncation -------------------------------------------------------------------
+
+def test_targets_use_terminated_only():
+    reward = torch.tensor([1.0, 1.0, 2.0])
+    terminated = torch.tensor([0.0, 1.0, 0.0])
+    next_q = torch.tensor([[3.0, 5.0], [7.0, 9.0], [-1.0, -2.0]])
+    y = dqn_targets(reward, terminated, next_q, gamma=0.5)
+    assert y.tolist() == pytest.approx([1.0 + 0.5 * 5.0, 1.0, 2.0 + 0.5 * -1.0])
+
+
+class TruncEnv(gym.Env):
+    """Never terminates, truncates every 5 steps; obs = step counter within the episode."""
+    observation_space = gym.spaces.Box(-np.inf, np.inf, (2,), np.float32)
+    action_space = gym.spaces.Discrete(2)
+
+    def reset(self, *, seed=None, options=None):
+        super().reset(seed=seed)
+        self.t = 0
+        return np.array([0.0, 1.0], np.float32), {}
+
+    def step(self, action):
+        self.t += 1
+        return np.array([self.t, 1.0], np.float32), 1.0, False, self.t == 5, {}
+
+
+def test_truncated_transitions_bootstrap_with_true_final_obs():
+    agent = make_agent(obs_dim=2, learning_starts=10_000)
+    logs = train_dqn(agent, TruncEnv(), 20, seed=0, log_every=0)
+    assert len(logs["episodes"]) == 4
+    buf = agent.buffer
+    assert buf.terminated[:20].sum() == 0  # truncation is never stored as terminal
+    ends = [i for i in range(20) if buf.next_obs[i, 0] == 5]
+    assert ends == [4, 9, 14, 19]  # true final next_obs stored, not the reset obs
+    assert all(buf.obs[i + 1, 0] == 0 for i in ends[:-1])  # next transition starts after reset
+
+
+# --- target network timing ------------------------------------------------------------------
+
+def same_weights(a, b):
+    return all(torch.equal(x, y) for x, y in zip(a.state_dict().values(), b.state_dict().values()))
+
+
+def test_target_hard_update_every_n_env_steps():
+    agent = make_agent(learning_starts=0, train_freq=1, target_update=5, batch_size=4)
+    rng = np.random.default_rng(1)
+    equal_after = []
+    for _ in range(12):
+        o, o2 = rng.normal(size=4), rng.normal(size=4)
+        stats = agent.observe(o, int(rng.integers(2)), float(rng.normal()), o2, False)
+        assert stats is not None  # a gradient step every env step
+        equal_after.append(same_weights(agent.q, agent.q_target))
+    assert [i + 1 for i, eq in enumerate(equal_after) if eq] == [5, 10]
+    assert agent.num_updates == 12
+
+
+def test_learning_starts_and_train_freq():
+    agent = make_agent(learning_starts=6, train_freq=3)
+    updated = [agent.observe(np.zeros(4), 0, 0.0, np.zeros(4), False) is not None for _ in range(12)]
+    assert [i + 1 for i, u in enumerate(updated) if u] == [6, 9, 12]
+
+
+# --- determinism / exploration RNG ----------------------------------------------------------
+
+def cartpole_run(seed, steps=400):
+    env = gym.make("CartPole-v1")
+    agent = make_agent(seed=seed, learning_starts=100, target_update=100, eps_decay_steps=300)
+    train_dqn(agent, env, steps, seed=seed, log_every=0)
+    return agent
+
+
+def test_same_seed_same_weights_and_actions():
+    a, b = cartpole_run(3), cartpole_run(3)
+    assert same_weights(a.q, b.q) and same_weights(a.q_target, b.q_target)
+    assert np.array_equal(a.buffer.action, b.buffer.action)
+    assert np.array_equal(a.buffer.obs, b.buffer.obs)
+    c = cartpole_run(4)
+    assert not np.array_equal(a.buffer.action, c.buffer.action)
+
+
+def test_exploration_never_uses_action_space_sample(monkeypatch):
+    def boom(*args, **kwargs):
+        raise AssertionError("env.action_space.sample() must not be used")
+    monkeypatch.setattr(gym.spaces.Discrete, "sample", boom)
+    agent = cartpole_run(0, steps=200)
+    assert len(set(agent.buffer.action[:200].tolist())) == 2
+
+
+# --- config -----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("flags", [{"double": True}, {"dueling": True}, {"n_step": 3}])
+def test_future_flags_not_implemented(flags):
+    with pytest.raises(NotImplementedError):
+        DQNConfig.from_cfg({"agent": {"algo": "dqn", "double": False, "dueling": False, "n_step": 1, **flags}})
+
+
+@pytest.mark.parametrize("bad", [
+    {"train_freq": 0}, {"target_update": 0}, {"batch_size": 0}, {"buffer_size": 0}, {"eps_decay_steps": 0},
+    {"lr": 0.0}, {"lr": -1e-3}, {"hidden": [64, 0]}, {"hidden": []}, {"gamma": -0.1}, {"gamma": 1.5},
+    {"batch_size": 256, "buffer_size": 128},
+])
+def test_invalid_config_values_raise(bad):
+    with pytest.raises(ValueError, match="invalid DQN config"):
+        DQNConfig.from_cfg({"agent": bad})
+
+
+def test_config_from_baseline_yaml_and_unknown_key():
+    import yaml
+    with open("configs/dqn_baseline.yaml") as f:
+        cfg = yaml.safe_load(f)
+    c = DQNConfig.from_cfg(cfg, seed=2)
+    assert c.hidden == [128, 128] and c.lr == pytest.approx(1e-4) and c.seed == 2 and c.device == "cpu"
+    with pytest.raises(ValueError, match="unknown cfg.agent keys"):
+        DQNConfig.from_cfg({"agent": {"learning_rate": 1e-3}})
+
+
+# --- warnings / trading env smoke -----------------------------------------------------------
+
+def test_train_dqn_relaxes_gym_trading_env_error_filter():
+    with warnings.catch_warnings():
+        import gym_trading_env.environments  # noqa: F401  (sets filterwarnings("error") on first import)
+        warnings.filterwarnings("error")  # re-apply in case it was imported earlier
+        with pytest.raises(UserWarning):
+            warnings.warn("would crash a run")
+
+        def eval_fn(agent):
+            warnings.warn("harmless warning during training")
+            return {"ok": 1.0}
+
+        agent = make_agent(obs_dim=2)
+        logs = train_dqn(agent, TruncEnv(), 20, seed=0, log_every=0, eval_fn=eval_fn, eval_every=10)
+        assert [e["step"] for e in logs["evals"]] == [10, 20]
+
+
+def test_smoke_train_dqn_on_trading_env(loader):
+    cfg = small_cfg()
+    cfg["agent"] = {"algo": "dqn", "double": False, "dueling": False, "n_step": 1, "hidden": [32, 32],
+                    "lr": 1e-3, "gamma": 0.99, "batch_size": 32, "learning_starts": 50, "train_freq": 2,
+                    "target_update": 100, "eps_decay_steps": 200}
+    cfg["train"] = {"device": "cpu"}
+    env = envs.make_env(cfg, "train")
+    set_seed(0)
+    agent = DQNAgent(env.observation_space.shape[0], env.action_space.n, DQNConfig.from_cfg(cfg, seed=0))
+    logs = train_dqn(agent, env, 600, seed=0, log_every=100)
+    assert agent.num_updates == (600 - 50) // 2 + 1
+    losses = [r["loss"] for r in logs["train"] if not math.isnan(r["loss"])]
+    assert len(losses) >= 5 and all(math.isfinite(x) for x in losses)
+    assert all(math.isfinite(r["q_mean"]) for r in logs["train"][1:])
+    assert len(logs["episodes"]) >= 1  # the ~480-step train split ends (truncated) at least once

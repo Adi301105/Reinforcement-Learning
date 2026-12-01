@@ -26,7 +26,6 @@ import os
 import platform
 import statistics
 import time
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -37,18 +36,12 @@ import torch.nn.functional as F
 import yaml
 
 from src.envs import make_env  # imports gym_trading_env, which sets warnings.filterwarnings("error")
-from src.utils import set_seed
+from src.utils import relax_warnings, set_seed
 
 COLUMNS = ["benchmark", "device", "hidden", "batch", "workers", "metric", "value"]
 DEVICE_CONFIGS = ("cpu-1thread", "cpu-default", "mps")
 OBS_DIM, N_ACTIONS = 7, 5
 DEFAULT_THREADS = torch.get_num_threads()  # captured at import, before any set_num_threads
-
-
-def _relax_warnings() -> None:
-    """gym_trading_env turns every warning into an error process-wide; undo that for the benchmark
-    (otherwise any harmless torch/MPS UserWarning would abort a timing run)."""
-    warnings.simplefilter("default")
 
 
 # --- helpers ---------------------------------------------------------------------------------------
@@ -289,7 +282,7 @@ def bench_e2e(cfg, env_factory, device_name, steps, prefill, repeats):
 def _parallel_worker(cfg, env_factory, steps, prefill, seed, barrier, queue):
     # OMP_NUM_THREADS=1 is set by the parent before spawning (it must be in place before torch is imported)
     torch.set_num_threads(1)
-    _relax_warnings()
+    relax_warnings()
     env = env_factory(cfg)
     barrier.wait()  # all workers start the timed loop together (setup/import time excluded)
     t0, t1 = e2e_run(cfg, env_factory, "cpu-1thread", steps, prefill, seed=seed, env=env, wall_clock=True)
@@ -401,7 +394,7 @@ def main(argv=None, env_factory=train_env_factory) -> pd.DataFrame:
     ap.add_argument("--workers", nargs="*", type=int, default=None,
                     help="parallel-scaling K values (default 1 4 8 12 14 16 18; --quick: 1 2; empty: skip)")
     args = ap.parse_args(argv)
-    _relax_warnings()  # in main/workers only, not at import, so importing bench has no side effect
+    relax_warnings()  # in main/workers only, not at import, so importing bench has no side effect
     devices = args.devices or [d for d in DEVICE_CONFIGS if d != "mps" or torch.backends.mps.is_available()]
     workers = args.workers if args.workers is not None else ([1, 2] if args.quick else [1, 4, 8, 12, 14, 16, 18])
     print(f"{platform.platform()} | {platform.processor()} | cpu_count={os.cpu_count()} | python "
