@@ -1,0 +1,265 @@
+"""Tests for the fallback stubs src/splits.py, src/envs.py, src/metrics.py (issue #1).
+
+Offline: `splits._load_raw` is monkeypatched with a synthetic hourly OHLCV frame.
+The single `network` test downloads real data and is deselected by default.
+"""
+
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+import yaml
+
+from src import envs, metrics, splits
+from src.splits import EVAL_END, EVAL_START
+
+ROOT = Path(__file__).resolve().parent.parent
+GRID_START = pd.Timestamp("2025-08-01", tz="UTC")
+GRID_END = pd.Timestamp("2026-10-01", tz="UTC")
+
+
+def synthetic_ohlcv(seed=0, perturb_from=None):
+    """Hourly OHLCV on a fixed grid (valid OHLC relations, positive prices).
+
+    If perturb_from is given, every candle at or after it is changed (different scale and noise).
+    """
+    idx = pd.date_range(GRID_START, GRID_END, freq="h", inclusive="left", name="date_open")
+    rng = np.random.default_rng(seed)
+    n = len(idx)
+    close = 30_000 * np.exp(np.cumsum(rng.normal(0, 0.005, n)))
+    open_ = np.r_[close[0], close[:-1]]
+    high = np.maximum(open_, close) * (1 + rng.uniform(0, 0.003, n))
+    low = np.minimum(open_, close) * (1 - rng.uniform(0, 0.003, n))
+    volume = rng.uniform(10, 1000, n)
+    df = pd.DataFrame({"open": open_, "high": high, "low": low, "close": close, "volume": volume}, index=idx)
+    if perturb_from is not None:
+        late = df.index >= perturb_from
+        df.loc[late, ["open", "high", "low", "close"]] *= 3.0
+        df.loc[late, "volume"] = np.random.default_rng(seed + 1).uniform(1, 5000, late.sum())
+    df["date_close"] = df.index + pd.Timedelta(hours=1) - pd.Timedelta(milliseconds=1)
+    return df
+
+
+class FakeLoader:
+    """Replaces splits._load_raw and records every requested range."""
+
+    def __init__(self, frame):
+        self.frame = frame
+        self.calls = []
+
+    def __call__(self, start, end):
+        self.calls.append((start, end))
+        return self.frame.loc[(self.frame.index >= start) & (self.frame.index < end)].copy()
+
+
+@pytest.fixture
+def loader(monkeypatch):
+    splits._build_splits.cache_clear()
+    fake = FakeLoader(synthetic_ohlcv())
+    monkeypatch.setattr(splits, "_load_raw", fake)
+    yield fake
+    splits._build_splits.cache_clear()
+
+
+def small_cfg(**data_overrides):
+    data = {"train_start": "2026-05-01", "val_start": "2026-05-21", "val_end": "2026-05-31",
+            "feature_set": "default", "normalize": True}
+    data.update(data_overrides)
+    return {
+        "data": data,
+        "env": {"positions": [-1, 0, 0.5, 1, 2], "trading_fees": 0.0001, "borrow_interest_rate": 0.000003,
+                "reward": "log_return", "windows": None, "max_episode_duration": "max"},
+    }
+
+
+def ts(s):
+    return pd.Timestamp(s, tz="UTC")
+
+
+class ConstantAgent:
+    def __init__(self, action):
+        self.action = action
+
+    def choose_action_eval(self, state):
+        return self.action
+
+
+# 1
+def test_no_eval_never_loads_past_val_end(loader):
+    cfg = small_cfg()
+    out = splits.get_splits(cfg)
+    assert set(out) == {"train", "val"}
+    val_end = ts(cfg["data"]["val_end"])
+    assert loader.calls, "loader was not called"
+    for start, end in loader.calls:
+        assert end <= val_end and start < val_end
+    for part in out.values():
+        assert part.index.max() < val_end <= EVAL_START
+
+
+# 2
+def test_include_eval_adds_eval_split(loader):
+    out = splits.get_splits(small_cfg(), include_eval=True)
+    assert set(out) == {"train", "val", "eval"}
+    expected = pd.date_range(EVAL_START, EVAL_END, freq="h", inclusive="left")
+    assert out["eval"].index.equals(expected)
+
+
+# 3
+def test_splits_contiguous_hourly_and_warmup_dropped(loader):
+    cfg = small_cfg()
+    out = splits.get_splits(cfg)
+    train, val = out["train"], out["val"]
+    assert train.index.equals(pd.date_range(ts("2026-05-01"), ts("2026-05-21"), freq="h", inclusive="left"))
+    assert val.index.equals(pd.date_range(ts("2026-05-21"), ts("2026-05-31"), freq="h", inclusive="left"))
+    assert train.index.max() + pd.Timedelta(hours=1) == val.index.min()
+    assert train.index.intersection(val.index).empty
+    # warm-up was loaded (7 days before train_start) but is not in any split
+    assert min(s for s, _ in loader.calls) == ts("2026-05-01") - pd.Timedelta(days=7)
+    assert train.index.min() == ts("2026-05-01")
+    for part in out.values():
+        assert not part.isna().any().any()
+
+
+# 4
+def test_default_features_match_notebook(loader):
+    cfg = small_cfg(normalize=False)
+    out = splits.get_splits(cfg, include_eval=True)
+    raw = loader.frame
+    expected = pd.DataFrame({
+        "feature_close": raw["close"].pct_change(),
+        "feature_open": raw["open"] / raw["close"],
+        "feature_high": raw["high"] / raw["close"],
+        "feature_low": raw["low"] / raw["close"],
+        "feature_volume": raw["volume"] / raw["volume"].rolling(7 * 24).max(),
+    })
+    assert splits.feature_names(cfg) == list(expected.columns)
+    for part in out.values():
+        pd.testing.assert_frame_equal(part[list(expected.columns)], expected.loc[part.index])
+        pd.testing.assert_frame_equal(part[["open", "high", "low", "close", "volume"]],
+                                      raw.loc[part.index, ["open", "high", "low", "close", "volume"]])
+
+
+# 5
+def test_normalisation_fitted_on_train_only(loader, monkeypatch):
+    cfg = small_cfg()
+    names = splits.feature_names(cfg)
+    out = splits.get_splits(cfg, include_eval=True)
+    train = out["train"][names]
+    np.testing.assert_allclose(train.mean(), 0.0, atol=1e-10)
+    np.testing.assert_allclose(train.std(), 1.0, atol=1e-10)
+    stats = out["train"].attrs["norm_stats"]
+    assert out["val"].attrs["norm_stats"] == stats == out["eval"].attrs["norm_stats"]
+    assert not np.allclose(out["val"][names].mean(), 0.0, atol=1e-3)  # val is not re-fitted
+
+    # Change every candle from val_start on: train-fitted stats and train features stay identical.
+    splits._build_splits.cache_clear()
+    monkeypatch.setattr(splits, "_load_raw", FakeLoader(synthetic_ohlcv(perturb_from=ts("2026-05-21"))))
+    out2 = splits.get_splits(cfg, include_eval=True)
+    assert out2["train"].attrs["norm_stats"] == stats
+    pd.testing.assert_frame_equal(out2["train"], out["train"])
+    assert not out2["val"]["close"].equals(out["val"]["close"])
+
+
+# 6
+@pytest.mark.parametrize("overrides", [
+    {"val_end": "2026-08-18"},                                   # val_end > EVAL_START
+    {"train_start": "2026-05-21"},                               # train_start == val_start
+    {"train_start": "2026-05-25"},                               # train_start > val_start
+    {"val_start": "2026-05-31"},                                 # val_start == val_end
+    {"feature_set": "momentum"},                                 # unsupported in the stub
+])
+def test_invalid_configs_raise(loader, overrides):
+    with pytest.raises(ValueError):
+        splits.get_splits(small_cfg(**overrides))
+    assert not any(end > EVAL_START for _, end in loader.calls)
+
+
+def test_val_end_equal_eval_start_is_allowed(loader):
+    out = splits.get_splits(small_cfg(val_start="2026-08-07", val_end="2026-08-17"))
+    assert out["val"].index.max() == EVAL_START - pd.Timedelta(hours=1)
+    assert all(end <= EVAL_START for _, end in loader.calls)
+
+
+# 7
+def test_make_env_obs_shape_and_reward(loader):
+    cfg = small_cfg()
+    env = envs.make_env(cfg, "train")
+    obs, _ = env.reset(seed=0)
+    assert obs.shape == (len(splits.feature_names(cfg)) + 2,)
+    rng = np.random.default_rng(0)
+    rewards = []
+    for _ in range(50):
+        obs, reward, terminated, truncated, _ = env.step(int(rng.integers(env.action_space.n)))
+        rewards.append(reward)
+        assert not (terminated or truncated)
+    pv = np.asarray(env.unwrapped.historical_info["portfolio_valuation"], dtype=float)
+    np.testing.assert_allclose(rewards, np.log(pv[1:] / pv[:-1]), rtol=0, atol=1e-12)
+    assert np.std(rewards) > 0
+    with pytest.raises(ValueError):
+        envs.make_env(cfg, "test")
+    assert all(end <= ts("2026-05-31") for _, end in loader.calls)
+
+
+# 8
+@pytest.mark.parametrize("action", [0, 1, 3, 4])
+def test_compute_metrics_matches_env_get_metrics(loader, action):
+    env = envs.make_env(small_cfg(), "val")
+    history = metrics.run_episode(ConstantAgent(action), env, seed=0)
+    assert len(history) == 10 * 24  # reset row + one row per step until the last candle
+    assert {"portfolio_valuation", "data_close", "position", "reward"} <= set(history.columns)
+    m = metrics.compute_metrics(history)
+    assert set(m) == set(metrics.METRIC_KEYS)
+    env_m = env.unwrapped.get_metrics()
+    port = float(env_m["Portfolio Return"].strip("%")) / 100
+    market = float(env_m["Market Return"].strip("%")) / 100
+    # get_metrics rounds to 0.01 %, compute_metrics does not
+    assert m["portfolio_return"] == pytest.approx(port, abs=5e-5 + 1e-12)
+    assert m["market_return"] == pytest.approx(market, abs=5e-5 + 1e-12)
+    assert m["excess_return"] == pytest.approx(m["portfolio_return"] - m["market_return"])
+
+
+# 9
+def test_baseline_config_works_with_get_splits(loader):
+    cfg = yaml.safe_load((ROOT / "configs" / "dqn_baseline.yaml").read_text())
+    for key in ("name", "parent", "change", "group", "data", "env", "agent", "train", "seeds"):
+        assert key in cfg
+    assert cfg["seeds"] == [0, 1, 2]
+    out = splits.get_splits(cfg)
+    assert set(out) == {"train", "val"}
+    assert out["train"].index.min() == ts("2025-08-17") and out["val"].index.min() == ts("2026-06-17")
+    assert out["val"].index.max() == EVAL_START - pd.Timedelta(hours=1)
+    assert all(end <= EVAL_START for _, end in loader.calls)
+    env = envs.make_env(cfg, "val")
+    obs, _ = env.reset(seed=0)
+    assert obs.shape == (len(splits.feature_names(cfg)) + 2,)
+
+
+@pytest.mark.network
+def test_real_data_train_val():
+    splits._build_splits.cache_clear()
+    cfg = yaml.safe_load((ROOT / "configs" / "dqn_baseline.yaml").read_text())
+    out = splits.get_splits(cfg)
+    assert set(out) == {"train", "val"}
+    bounds = {"train": ("2025-08-17", "2026-06-17"), "val": ("2026-06-17", "2026-08-17")}
+    for name, part in out.items():
+        splits.validate_hourly(part, ts(bounds[name][0]), ts(bounds[name][1]), name)
+        assert part.index.max() < EVAL_START
+
+
+@pytest.mark.parametrize("order", [(True, False), (False, True)])
+def test_cache_never_serves_eval_result_without_include_eval(loader, order):
+    cfg = small_cfg()
+    val_end = ts(cfg["data"]["val_end"])
+    for include_eval in order:  # no cache_clear in between
+        n_calls = len(loader.calls)
+        out = splits.get_splits(cfg, include_eval=include_eval)
+        new_calls = loader.calls[n_calls:]
+        if include_eval:
+            assert set(out) == {"train", "val", "eval"}
+            assert [end for _, end in new_calls] == [EVAL_END]
+        else:
+            assert set(out) == {"train", "val"}
+            assert all(part.index.max() < val_end for part in out.values())
+            assert [end for _, end in new_calls] == [val_end]

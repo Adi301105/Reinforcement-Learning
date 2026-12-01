@@ -1,0 +1,178 @@
+"""Train / val / eval splits -- FALLBACK STUB (issue #1, Setup).
+
+Keeps the contract signatures so training can start before Ryan's data pipeline
+is ready. It will be REPLACED by Ryan's implementation (issue #2) without
+changing the signatures. Only the notebook's "default" feature set is supported.
+
+Hard rule: with ``include_eval=False`` nothing at or after ``val_end`` (which
+must be <= EVAL_START) is downloaded, loaded or returned.
+"""
+
+from __future__ import annotations
+
+import functools
+import json
+import ssl
+import time
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
+import certifi
+import numpy as np
+import pandas as pd
+
+# Fixed evaluation window shared by all students; end is exclusive.
+EVAL_START = pd.Timestamp("2026-08-17", tz="UTC")
+EVAL_END = pd.Timestamp("2026-09-17", tz="UTC")
+WARMUP = pd.Timedelta(days=7)
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
+DEFAULT_FEATURES = ["feature_close", "feature_open", "feature_high", "feature_low", "feature_volume"]
+
+
+def _utc(value) -> pd.Timestamp:
+    """datetime.date / str / Timestamp -> tz-aware UTC Timestamp."""
+    ts = pd.Timestamp(value)
+    return ts.tz_localize("UTC") if ts.tz is None else ts.tz_convert("UTC")
+
+
+# --- notebook port: validation and Binance download ------------------------------------------
+
+def validate_hourly(frame, start, end, label):
+    """Verbatim from the notebook."""
+    expected = pd.date_range(start, end, freq="h", inclusive="left")
+    missing = expected.difference(frame.index)
+    unexpected = frame.index.difference(expected)
+    if (frame.empty or frame.index.has_duplicates or not frame.index.is_monotonic_increasing
+            or len(missing) or len(unexpected)):
+        raise ValueError(f"{label}: incomplete/invalid hourly data; "
+                         f"missing={len(missing)}, unexpected={len(unexpected)}, "
+                         f"first missing={missing[:5].tolist()}")
+    values = frame[["open", "high", "low", "close", "volume"]]
+    if not np.isfinite(values.to_numpy()).all():
+        raise ValueError(f"{label}: non-finite OHLCV values")
+    if ((values[["open", "high", "low", "close"]] <= 0).any().any()
+            or (values["volume"] < 0).any()
+            or (values["high"] < values[["open", "low", "close"]].max(axis=1)).any()
+            or (values["low"] > values[["open", "high", "close"]].min(axis=1)).any()):
+        raise ValueError(f"{label}: invalid OHLCV values")
+    print(f"{label}: {len(frame):,} candles, {frame.index.min()} to {frame.index.max()}; no missing hours")
+
+
+def _download(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    """Hourly BTCUSDT klines with open time in [start, end), as in the notebook."""
+    rows = []
+    cursor = int(start.timestamp() * 1000)
+    end_ms = int(end.timestamp() * 1000)
+    while cursor < end_ms:
+        query = urlencode(dict(symbol="BTCUSDT", interval="1h", startTime=cursor,
+                               endTime=end_ms - 1, limit=1000))
+        with urlopen("https://data-api.binance.vision/api/v3/klines?" + query, timeout=30,
+                     context=ssl.create_default_context(cafile=certifi.where())) as response:
+            batch = json.load(response)
+        if not isinstance(batch, list) or not batch:
+            raise RuntimeError(f"Binance returned no usable data at {cursor}: {batch}")
+        next_cursor = int(batch[-1][0]) + 3_600_000
+        if next_cursor <= cursor:
+            raise RuntimeError("Binance pagination did not advance")
+        rows.extend(batch)
+        cursor = next_cursor
+        time.sleep(0.1)
+    df = pd.DataFrame([row[1:6] for row in rows],
+                      columns=["open", "high", "low", "close", "volume"], dtype=float,
+                      index=pd.to_datetime([row[0] for row in rows], unit="ms", utc=True))
+    df.index.name = "date_open"
+    df["date_close"] = pd.to_datetime([row[6] for row in rows], unit="ms", utc=True)
+    return df
+
+
+def _load_raw(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    """Validated hourly OHLCV for [start, end), cached as data/binance-BTCUSDT-1h-<start>-<end>.pkl.
+
+    Module-level so tests can monkeypatch it (offline).
+    """
+    path = DATA_DIR / f"binance-BTCUSDT-1h-{start:%Y%m%d%H}-{end:%Y%m%d%H}.pkl"
+    if path.exists():
+        df = pd.read_pickle(path)
+        validate_hourly(df, start, end, "Cached data")
+        return df
+    df = _download(start, end)
+    validate_hourly(df, start, end, "Downloaded data")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    df.to_pickle(path)
+    return df
+
+
+# --- features ------------------------------------------------------------------------------
+
+def _default_features(df: pd.DataFrame) -> pd.DataFrame:
+    """The notebook's causal features."""
+    df = df.copy()
+    df["feature_close"] = df["close"].pct_change()
+    df["feature_open"] = df["open"] / df["close"]
+    df["feature_high"] = df["high"] / df["close"]
+    df["feature_low"] = df["low"] / df["close"]
+    df["feature_volume"] = df["volume"] / df["volume"].rolling(7 * 24).max()
+    return df.replace([np.inf, -np.inf], np.nan).dropna()
+
+
+def feature_names(cfg) -> list[str]:
+    """Feature columns in observation order (the env appends 2 dynamic features after them)."""
+    feature_set = cfg["data"].get("feature_set", "default")
+    if feature_set != "default":
+        raise ValueError(f"stub splits only supports feature_set='default', got {feature_set!r}")
+    return list(DEFAULT_FEATURES)
+
+
+# --- splits --------------------------------------------------------------------------------
+
+@functools.lru_cache(maxsize=8)
+def _build_splits(data_key: str, include_eval: bool) -> dict[str, pd.DataFrame]:
+    data = json.loads(data_key)
+    train_start, val_start, val_end = (_utc(data[k]) for k in ("train_start", "val_start", "val_end"))
+    if val_end > EVAL_START:
+        raise ValueError(f"val_end {val_end} is after EVAL_START {EVAL_START}")
+    if train_start >= val_start:
+        raise ValueError("train_start must be before val_start")
+    if val_start >= val_end:
+        raise ValueError("val_start must be before val_end")
+    names = feature_names({"data": data})
+
+    ranges = {"train": (train_start, val_start), "val": (val_start, val_end)}
+    if include_eval:
+        ranges["eval"] = (EVAL_START, EVAL_END)
+    load_start, load_end = train_start - WARMUP, (EVAL_END if include_eval else val_end)
+
+    raw = _load_raw(load_start, load_end)
+    raw = raw.loc[(raw.index >= load_start) & (raw.index < load_end)]
+    df = _default_features(raw)
+
+    splits = {}
+    for name, (start, end) in ranges.items():
+        part = df.loc[(df.index >= start) & (df.index < end)].copy()
+        validate_hourly(part, start, end, name)
+        splits[name] = part
+    assert splits["train"].index.max() < splits["val"].index.min(), "train/val overlap"
+    assert splits["train"].index.max() < EVAL_START and splits["val"].index.max() < EVAL_START, \
+        "train/val data reaches the eval period"
+    if include_eval:
+        assert splits["val"].index.max() < splits["eval"].index.min(), "val/eval overlap"
+
+    if data.get("normalize", False):
+        mean = splits["train"][names].mean()
+        std = splits["train"][names].std().replace(0.0, 1.0)
+        stats = {"mean": mean.to_dict(), "std": std.to_dict()}
+        for part in splits.values():
+            part[names] = (part[names] - mean) / std
+            part.attrs["norm_stats"] = stats
+    return splits
+
+
+def get_splits(cfg, include_eval: bool = False) -> dict[str, pd.DataFrame]:
+    """{"train", "val"} (+ "eval" only if include_eval) with features built, normalised and validated.
+
+    If cfg["data"]["normalize"], the train-fitted z-score stats are in df.attrs["norm_stats"].
+    """
+    data_key = json.dumps(cfg["data"], sort_keys=True, default=str)
+    return {name: part.copy() for name, part in _build_splits(data_key, bool(include_eval)).items()}
