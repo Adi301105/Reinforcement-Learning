@@ -187,6 +187,41 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - **Interpretation: more inputs mean more memorisation, not more signal.** Final train Sharpe rises from 5.98 (parent) to 10.12 (win24) and 9.83 (win72), and the train − val Sharpe gap nearly doubles (6.7 → 12.4 / 11.8). The same 300k steps over the same one-year path, with 168 or 504 inputs instead of 7, let the network fit the train path more closely (cf. W5). The extra history makes the agent trade *more*, not less.
   - **Not tested here:** windows combined with regularisation, a smaller network or more varied data. Raw stacked windows of the notebook features do not help.
 
+### W9. Regularisation reduces memorisation and improves val
+- **Evidence:**
+  - **W5:** the train − val Sharpe gap is large (9.6 for `dqn_dueling` on the single window). Changes that shrank it (fewer steps, more history, lr 1e-3) did not improve val, but none of them restricted the *network* itself.
+  - **W8:** more inputs (168 or 504 instead of 7) raised final train Sharpe from 6.0 to about 10, nearly doubled the gap (6.7 → 12.4 / 11.8) and made val clearly worse. So capacity relative to the data is a lever on val, at least in the harmful direction.
+- **Hypothesis:** restricting the Q-network (fewer parameters, weight decay or dropout) or training it less reduces memorisation of the one-year train path *and* improves final-weight val excess.
+- **Planned experiment (wf3 folds; seeds 0–14; agent-side only, the env, data and features are unchanged):**
+  - **Parent:** Dueling + γ 0.999 (`dqn_dueling_gamma0999`; hidden [128, 128], Adam, 300k steps).
+  - **Children, one change each:**
+
+    | Config | Change |
+    |---|---|
+    | `dqn_dueling_gamma0999_hid32x32` | `agent.hidden` [32, 32] |
+    | `dqn_dueling_gamma0999_hid64` | `agent.hidden` [64] (one hidden layer) |
+    | `dqn_dueling_gamma0999_wd1e-4` | `agent.weight_decay` 1e-4 (AdamW instead of Adam) |
+    | `dqn_dueling_gamma0999_drop02` | `agent.dropout` 0.2 in the Q-network |
+    | `dqn_dueling_gamma0999_steps150k` | `train.total_steps` 150k (from 300k) |
+
+  - **Implementation notes, fixed before the runs:**
+    - **Dropout:** applied after every hidden ReLU of the trunk. It is active only when the online network computes Q(s, a) inside the loss. The target network, and every action choice (exploration's greedy step, the val/train evaluation episodes, `choose_action_eval`, Double DQN's argmax), use the network in eval mode, i.e. without dropout.
+    - **Weight decay:** decoupled (AdamW), on all parameters of the online network. Default `weight_decay` 0 keeps plain Adam.
+    - **Defaults are bit-identical:** with `dropout` 0 and `weight_decay` 0, no dropout layer is created and the optimiser stays `torch.optim.Adam`. This is checked by retraining an existing wf3 run and comparing its weights and metrics exactly.
+    - **Known before running: the weight-decay child is close to a null control.** AdamW shrinks each weight by lr × wd = 1e-8 per gradient step. Over about 74k gradient steps that is about 0.07% in total, before gradients. A clear effect from this child would be surprising. A stronger value would be a separate, later change.
+    - **150k steps:** ε still decays over the first 50k steps, and checkpoints are still every 10k steps. Training covers about 20 passes of the train path instead of 41.
+  - **Report:** the W7/W8 format. Single seeds (45 (fold, seed) pairs), **vote** ensembles s0-4, s5-9, s10-14 and s5-14 (mean-Q as secondary), the train − val Sharpe gap, final train Sharpe and trades. All configs score the same val span (no windows), so no span correction is needed.
+- **How it's judged** (fixed before the results), for each child against the parent on the same folds and seeds, final weights, val:
+  1. **Memorisation:** the mean final train − val Sharpe gap over the 45 pairs is lower than the parent's.
+  2. **Single seeds:** final val excess beats the parent in at least 23 of the 45 pairs, and the mean over folds × seeds is higher.
+  3. **Vote ensembles:** the fold-mean excess is higher than the parent's same ensemble in at least 3 of the 4 seed sets.
+  - **Verdict per child:**
+    - **supported** if 1, 2 and 3 all hold;
+    - **memorisation only** if 1 holds but 2 or 3 fails (the W5 pattern);
+    - **rejected** otherwise.
+  - **W9 overall** is supported if at least one child is supported.
+  - **Multiple comparisons:** these are 5 children on a fold set already used many times, so a supported child is not confirmed by this. It can only become a confirmation candidate, written into the protocol before the cf3 run. Trades are reported but are not a criterion.
+
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
 - **Confirmation folds (cf3):** 3 val windows of 2 months, each training on the **1 year** before its val window (calendar years, end-exclusive, UTC):
