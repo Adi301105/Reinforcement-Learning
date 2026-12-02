@@ -13,6 +13,9 @@ Members must expose obs_dim, n_actions and q_values(state) -> array (n_actions,)
 all members must have the same obs_dim and n_actions, else ValueError. Lowest-index tie-breaking
 (np.argmax) matches DQNAgent.choose_action_eval (torch argmax).
 
+MeanQEnsembleAgent / VoteEnsembleAgent: the same class with the mode fixed (used by src.final /
+src.run_eval for the final agent).
+
 seed_spec / ensemble_dir_name: output naming shared by src.ensemble_eval and src.ensemble_report.
 """
 
@@ -68,6 +71,33 @@ class EnsembleAgent:
         """Load every DQN checkpoint (DQNAgent.load) as a member."""
         from src.agents.dqn import DQNAgent
         return cls([DQNAgent.load(p, device=device) for p in paths], mode=mode)
+
+
+class _FixedModeEnsembleAgent(EnsembleAgent):
+    """EnsembleAgent whose mode is fixed by the subclass (MODE)."""
+    MODE: str = ""
+
+    def __init__(self, agents, mode: str | None = None):
+        if mode not in (None, self.MODE):
+            raise ValueError(f"{type(self).__name__} is mode {self.MODE!r}, got {mode!r}")
+        super().__init__(agents, mode=self.MODE)
+
+    @classmethod
+    def from_paths(cls, paths, device: str = "cpu", mode: str | None = None):
+        return super().from_paths(paths, device=device, mode=cls.MODE if mode is None else mode)
+
+
+class MeanQEnsembleAgent(_FixedModeEnsembleAgent):
+    """EnsembleAgent with mode "mean_q" fixed (the final agent's mean-Q variant)."""
+    MODE = "mean_q"
+
+
+class VoteEnsembleAgent(_FixedModeEnsembleAgent):
+    """EnsembleAgent with mode "vote" fixed (the final agent's vote variant)."""
+    MODE = "vote"
+
+
+ENSEMBLE_CLASSES = {"mean_q": MeanQEnsembleAgent, "vote": VoteEnsembleAgent}
 
 
 def seed_spec(seeds) -> str:
