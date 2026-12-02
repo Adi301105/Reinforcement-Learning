@@ -375,6 +375,23 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
       - It was selected as the best of 8 comparisons on a fold set that has been reused many times, so its wf3 numbers are optimistic.
       - It is declared by an explicit decision, not by the W10 rule.
     - **Still open, as for the leading candidate:** the number of seeds and which seeds, fixed with the final list.
+  - **FINAL LIST (fixed after W11, before any cf3 data is downloaded or any cf3 run):**
+
+    | | Config | Variant |
+    |---|---|---|
+    | **A** (leading) | `configs/dqn_dueling_gamma0999.yaml` | **10-seed vote ensemble of the final weights, seeds 0–9**, 300k steps |
+    | **B** (declared extra) | `configs/dqn_dueling_gamma0999_clip5_drop02_tech.yaml` | **10-seed vote ensemble of the final weights, seeds 0–9**, 300k steps |
+
+    - Each cf3 fold trains on the 1 year before its val window (`data.train_years` 1), exactly as on wf3. The fold set is `configs/folds/cf3.yaml` (the table above).
+    - The third slot is deliberately left empty: every extra candidate raises the chance that one passes by luck.
+    - 10 seeds, because in W7 5-seed ensembles swung by up to about 26 points between seed sets. Seeds 0–9 are fixed here, so no seed set is chosen after the results.
+  - **Final-agent decision rule (fixed with the list, applied mechanically):**
+    1. **Pass:** a candidate passes only if Rule 1 and Rule 2 below both hold for its vote ensemble.
+    2. **Exactly one passes:** it becomes the final agent.
+    3. **Both pass:** the one with the higher mean excess over c1–c3. If the two are within 1 percentage point, **A** (the simpler config with the longer track record).
+    4. **Neither passes (fallback):** **A** is submitted anyway as an *unconfirmed* agent, and this is stated plainly in the presentation.
+    5. **Final training:** the final agent is retrained with `src/final.py` on 2025-08-17 → 2026-08-17 with the same config, seeds 0–9, vote, 300k steps. Then there is exactly one `src/run_eval.py` run.
+    6. **After the cf3 results:** nothing is tuned, added or re-selected.
   - At most **3**, each fully specified in advance: the config file, seeds, ensemble type (e.g. 10-seed mean-Q of final weights) and training steps. They are written into this file with a commit hash *before* the run.
   - Nothing is tuned after the cf3 results are seen.
 - **Decision rule, for each candidate on its pre-declared variant (final weights or ensemble):**
