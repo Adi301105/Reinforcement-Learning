@@ -13,15 +13,19 @@ val window after train that ends <= EVAL_START, so it can never return a train f
 EVAL_START. build_train_frame repeats get_splits' train-frame recipe with the same public pieces
 (splits._load_raw, so tests can monkeypatch it; the feature warm-up max(splits.WARMUP,
 features.warmup_hours); features.build_features; validate_hourly; z-score fitted on the train rows
-with pandas mean / std, std == 0 -> 1), and tests/test_final.py checks that, for a config with a val
-window, build_train_frame(data, train_start, val_start) equals get_splits(cfg)["train"] exactly
-(values, index, norm stats) for several feature sets. Nothing at or after EVAL_START is requested
-from the loader (the range ends at EVAL_START) and the loaded / built frames are asserted to end
-before it. The training env (make_train_env) is built with the same arguments as
+with pandas mean / std, std == 0 -> 1; then the optional data.clip), and tests/test_final.py checks
+that, for a config with a val window, build_train_frame(data, train_start, val_start) equals
+get_splits(cfg)["train"] exactly (values, index, norm stats) for every feature set, with and without
+clip. Nothing at or after EVAL_START is requested from the loader (the range ends at EVAL_START) and
+the loaded / built frames are asserted to end before it. The training env (make_train_env) is built with the same arguments as
 src.envs.make_env(cfg, "train") (checked by a test), only from this frame.
 
-data.clip (the Normalizer's clipping) is not wired into get_splits / the eval env yet, so a config
-that sets it is refused (NotImplementedError) instead of being silently ignored.
+data.clip (optional, as in src.splits): validated with splits.check_clip before any data is loaded
+(invalid value, or clip without normalize -> ValueError); the z-scored feature columns of the train
+frame are then clipped to [-clip, clip] with the same pandas operation as splits._build_splits.
+normalizer.json keeps the stats of the UNCLIPPED train features (as get_splits' norm_stats), and
+data.clip is kept in the saved config.yaml, so make_env(cfg, "eval") (src.envs._eval_frame) clips the
+eval frame identically after normalising it with normalizer.json.
 
 Run directory <out>/<cfg.name>/seed<s>/:
 - config.yaml      resolved config (train.resolve_config, minus train.eval_every / select_metric,
@@ -98,15 +102,7 @@ FINAL_NOTE = ("final training on [final.train_start, final.train_end) with no va
               "make_env(cfg, 'eval') can build its frame")
 
 
-# --- guards ---------------------------------------------------------------------------------
-
-def reject_clip(cfg: dict) -> None:
-    """data.clip is not wired into get_splits / the eval env yet: refuse rather than ignore it."""
-    clip = (cfg.get("data") or {}).get("clip")
-    if clip is not None:
-        raise NotImplementedError(f"data.clip = {clip!r} is not supported yet: clipping is not wired into "
-                                  f"src.splits / src.envs (train and eval frames would not be clipped)")
-
+# --- helpers --------------------------------------------------------------------------------
 
 def _naive(ts: pd.Timestamp) -> pd.Timestamp:
     return ts.tz_convert("UTC").tz_localize(None)
@@ -128,14 +124,16 @@ def build_train_frame(data_cfg: dict, start, end) -> pd.DataFrame:
 
     Same steps as src.splits._build_splits for its "train" part: raw from start - warm-up (loaded
     only up to `end`), build_features, slice, validate_hourly, filled_hours in attrs, and (if
-    data.normalize) the z-score fitted on these rows, stats in attrs["norm_stats"].
+    data.normalize) the z-score fitted on these rows, stats in attrs["norm_stats"], then (if data.clip)
+    the feature columns clipped to [-clip, clip] (the stats stay those of the unclipped rows).
+    Invalid clip -> ValueError before any data is loaded (splits.check_clip).
     """
     start, end = splits._utc(start), splits._utc(end)
     if end > EVAL_START:
         raise ValueError(f"train end {end} is after EVAL_START {EVAL_START}")
     if start >= end:
         raise ValueError(f"train start {start} must be before train end {end}")
-    reject_clip({"data": data_cfg})
+    clip = splits.check_clip(data_cfg)  # before any data is loaded
     feature_set = data_cfg.get("feature_set", "default")
     names = features.feature_columns(feature_set)
     warmup = max(splits.WARMUP, pd.Timedelta(hours=features.warmup_hours(feature_set)))
@@ -158,6 +156,8 @@ def build_train_frame(data_cfg: dict, start, end) -> pd.DataFrame:
         std = part[names].std().replace(0.0, 1.0)
         part[names] = (part[names] - mean) / std
         part.attrs["norm_stats"] = {"mean": mean.to_dict(), "std": std.to_dict()}
+    if clip is not None:  # after the z-score, as splits._build_splits; norm_stats stay unclipped
+        part[names] = part[names].clip(-clip, clip)
     return part
 
 
@@ -214,8 +214,8 @@ def check_train_env(env: gym.Env, start: pd.Timestamp, end: pd.Timestamp) -> Non
 # --- config / run directory ------------------------------------------------------------------
 
 def resolve_final_config(cfg: dict, seed: int, run_dir: Path) -> dict:
-    """train.resolve_config + the final dates (see the module docstring)."""
-    reject_clip(cfg)
+    """train.resolve_config + the final dates (see the module docstring); data.clip is kept."""
+    splits.check_clip(cfg["data"])
     cfg = {**cfg, "train": dict(cfg.get("train", {}))}
     cfg["train"].setdefault("eval_every", cfg["train"].get("total_steps", 1))  # unused; resolve_config wants it
     resolved = train.resolve_config(cfg, seed, run_dir)
@@ -385,8 +385,9 @@ def load_final_ensemble(root, config, seeds, mode: str, device: str = "cpu"):
 
     Checks: every member's summary.json says "ok" with git_dirty false, and it is a final run (config has `final`);
     configs identical except seed / data.normalizer_path; normalizer.json stats identical
-    (src.ensemble_eval.common_val_config); each member's normalizer_path is its own normalizer.json;
-    no data.clip. The returned cfg is the first member's (its normalizer_path is a member's file).
+    (src.ensemble_eval.common_val_config, so data.clip too); each member's normalizer_path is its own
+    normalizer.json; a valid data.clip (if set; make_env(cfg, "eval") then clips the eval frame). The
+    returned cfg is the first member's (its normalizer_path is a member's file).
     """
     from src.ensemble_eval import common_val_config
 
@@ -407,7 +408,7 @@ def load_final_ensemble(root, config, seeds, mode: str, device: str = "cpu"):
         mcfg = yaml.safe_load((d / "config.yaml").read_text())
         if "final" not in mcfg:
             raise ValueError(f"{d}/config.yaml is not a final run (no `final` block): use src.final runs only")
-        reject_clip(mcfg)
+        splits.check_clip(mcfg["data"])
         if mcfg["data"].get("normalize", False):
             own = envs.resolve_normalizer_path(mcfg["data"]["normalizer_path"]).resolve()
             if own != (d / "normalizer.json").resolve():
@@ -453,7 +454,7 @@ def main(argv=None) -> int:
 
     cfg = yaml.safe_load(resolve_repo_path(args.config).read_text())
     out = resolve_repo_path(args.out)
-    reject_clip(cfg)
+    splits.check_clip(cfg["data"])  # invalid data.clip -> ValueError before any data is loaded
     if args.total_steps is not None:
         if args.total_steps <= 0:
             parser.error("--total-steps must be > 0")

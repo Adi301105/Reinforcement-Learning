@@ -23,8 +23,8 @@ evaluate_agent (src.notebook_eval) exactly as cell 18 calls it:
     evaluate_agent(agent, env_eval, num_episodes=10, render=True,
                    csv_path=<out>/evaluation_results.csv, renderer_logs_dir=<out>/render_logs)
 (render=True prints each episode, sleeps 1 s and saves a render log per episode). Then the same
-function on the same env for two constant-position baselines, with render=False (no render logs, so
-render_logs/ holds the agent's episodes only): buy & hold (always the index of position 1) and
+function on the same env for the two constant-position baselines of src.baselines (BuyAndHold,
+AlwaysFlat), with render=False (no render logs, so render_logs/ holds the agent's episodes only): buy & hold (always the index of position 1) and
 always flat (index of position 0). eval_log.json is then rewritten with status "complete" and a
 summary of each CSV.
 
@@ -72,30 +72,13 @@ CSV_COLUMNS = ["episode", "portfolio_return", "market_return", "excess_return", 
 
 # --- baselines --------------------------------------------------------------------------------
 
-class ConstantPositionAgent:
-    """Always the same action index (an index into cfg.env.positions).
-
-    TODO: switch to src.baselines (Ryan) when it lands; this minimal version is enough for the
-    two constant-position baselines of the final evaluation.
-    """
-
-    def __init__(self, action: int, name: str = "constant"):
-        self.action, self.name = int(action), name
-
-    def choose_action_eval(self, state) -> int:
-        return self.action
-
-
-def position_index(positions, value) -> int:
-    for i, p in enumerate(positions):
-        if float(p) == float(value):
-            return i
-    raise ValueError(f"position {value} is not in cfg.env.positions {list(positions)}")
-
-
-def baseline_agents(positions) -> dict:
-    return {"buy_and_hold": ConstantPositionAgent(position_index(positions, 1), "buy_and_hold"),
-            "always_flat": ConstantPositionAgent(position_index(positions, 0), "always_flat")}
+def baseline_agents(cfg: dict) -> dict:
+    """The two constant-position baselines of src.baselines for cfg.env.positions: buy & hold (always
+    the index of position 1) and always flat (index of position 0); ValueError if either is absent.
+    Imported here, not at module level: src.baselines imports the data / env stack, which main() loads
+    only after its guards."""
+    from src.baselines import AlwaysFlat, BuyAndHold
+    return {"buy_and_hold": BuyAndHold(cfg), "always_flat": AlwaysFlat(cfg)}
 
 
 # --- guards -----------------------------------------------------------------------------------
@@ -234,8 +217,7 @@ def main(argv=None) -> int:
     for w in warnings_:
         print(f"warning: {w}", file=sys.stderr, flush=True)
     agent, cfg = load_final_ensemble(root, name, args.seeds, args.mode)  # refuses dirty / non-ok members
-    positions = list(cfg["env"]["positions"])
-    baselines = baseline_agents(positions)
+    baselines = baseline_agents(cfg)
 
     env_eval = make_env(cfg, "eval")
     eval_df = env_eval.unwrapped.df

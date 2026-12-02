@@ -77,10 +77,10 @@ def final_cfg(name="tiny_final", feature_set="default"):
 
 # --- the train-only frame ---------------------------------------------------------------------
 
-@pytest.mark.parametrize("feature_set", ["default", "returns_vol", "technical", "time"])
-@pytest.mark.parametrize("normalize", [True, False])
-def test_train_frame_equals_get_splits_train(loader, feature_set, normalize):
-    cfg = small_cfg(feature_set=feature_set, normalize=normalize)
+@pytest.mark.parametrize("feature_set", sorted(features.FEATURE_SETS))
+@pytest.mark.parametrize("normalize, clip", [(True, None), (False, None), (True, 5.0), (True, 0.5), (True, 1)])
+def test_train_frame_equals_get_splits_train(loader, feature_set, normalize, clip):
+    cfg = small_cfg(feature_set=feature_set, normalize=normalize, clip=clip)
     ref = splits.get_splits(cfg)["train"]
     got = final.build_train_frame(cfg["data"], cfg["data"]["train_start"], cfg["data"]["val_start"])
     pd.testing.assert_frame_equal(got, ref, check_exact=True)
@@ -88,6 +88,17 @@ def test_train_frame_equals_get_splits_train(loader, feature_set, normalize):
     assert got.attrs == ref.attrs  # norm_stats (if normalize) and filled_hours, exactly
     if normalize:
         assert got.attrs["norm_stats"] == ref.attrs["norm_stats"]
+    if clip is not None:
+        names = features.feature_columns(feature_set)
+        unclipped = final.build_train_frame({**cfg["data"], "clip": None}, cfg["data"]["train_start"],
+                                            cfg["data"]["val_start"])
+        assert got.attrs["norm_stats"] == unclipped.attrs["norm_stats"]  # stats of the unclipped rows
+        assert got[names].abs().to_numpy().max() <= clip
+        pd.testing.assert_frame_equal(got[names], unclipped[names].clip(-clip, clip), check_exact=True)
+        other = [c for c in got.columns if c not in names]
+        pd.testing.assert_frame_equal(got[other], unclipped[other], check_exact=True)
+        if clip == 0.5:  # the small clip must actually bite on every feature set
+            assert (unclipped[names].abs() > clip).to_numpy().any()
 
 
 def test_train_frame_equals_get_splits_train_long_window(loader):
@@ -143,17 +154,31 @@ def test_leaky_loader_is_caught(monkeypatch, tmp_path):
         final.build_train_frame(small_cfg()["data"], FINAL_START, EVAL_START + pd.Timedelta(hours=1))
 
 
-def test_clip_is_refused(loader, tmp_path):
-    with pytest.raises(NotImplementedError, match="clip"):
-        final.build_train_frame(small_cfg(clip=5.0)["data"], FINAL_START, EVAL_START)
+BAD_CLIPS = [0, -1, "5", True, float("nan"), float("inf"), -float("inf")]
+
+
+@pytest.mark.parametrize("data", [{"clip": c} for c in BAD_CLIPS] + [{"clip": 5.0, "normalize": False}])
+def test_invalid_clip_raises_before_loading(loader, tmp_path, monkeypatch, data):
+    monkeypatch.setattr(final, "tree_state", _clean_tree)
     cfg = final_cfg()
-    cfg["data"]["clip"] = 5.0
+    cfg["data"].update(data)
+    match = "normalize" if data.get("normalize") is False else "clip"
+    with pytest.raises(ValueError, match=match):
+        final.build_train_frame(cfg["data"], FINAL_START, EVAL_START)
+    with pytest.raises(ValueError, match=match):
+        final.resolve_final_config(cfg, 0, tmp_path / "seed0")
     path = tmp_path / "c.yaml"
     path.write_text(yaml.safe_dump(cfg))
-    with pytest.raises(NotImplementedError, match="clip"):
-        final.main(["--config", str(path), "--seeds", "0", "--out", str(tmp_path / "out")])
-    assert not loader.calls
-    final.reject_clip(small_cfg(clip=None))  # explicit null = no clipping: fine
+    with pytest.raises(ValueError, match=match):
+        final.main(["--config", str(path), "--seeds", "0", "--out", str(tmp_path / "out"), "--allow-dirty"])
+    assert not loader.calls and not (tmp_path / "out").exists()
+
+
+def test_clip_null_is_no_clipping(loader):
+    a = final.build_train_frame(small_cfg(clip=None)["data"], FINAL_START, EVAL_START)
+    b = final.build_train_frame(small_cfg()["data"], FINAL_START, EVAL_START)
+    pd.testing.assert_frame_equal(a, b, check_exact=True)
+    assert a.attrs == b.attrs
 
 
 def test_resolved_config_dates(tmp_path):
@@ -442,13 +467,88 @@ def test_workers_launch_one_subprocess_per_seed(loader, tmp_path, monkeypatch):
     assert all(end <= EVAL_START for _, end in loader.calls)
 
 
+# --- data.clip end to end: final training -> run_eval ------------------------------------------
+
+CLIP = 0.5  # small, so it bites on the synthetic features (train and eval)
+CLIP_SEEDS = [0, 1]
+
+
+def test_final_training_and_run_eval_with_clip(loader, tmp_path, monkeypatch):
+    monkeypatch.setattr(final, "tree_state", _clean_tree)
+    monkeypatch.setattr(run_eval, "tree_state", _clean_tree)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+    names = features.feature_columns("default")
+    train_dfs, eval_dfs = [], []
+    real_train_env, real_make_env = final.make_train_env, envs.make_env
+
+    def spy_train_env(cfg, frame, full_length=False):
+        env = real_train_env(cfg, frame, full_length)
+        train_dfs.append(env.unwrapped.df)
+        return env
+
+    def spy_make_env(cfg, split):
+        env = real_make_env(cfg, split)
+        if split == "eval":
+            eval_dfs.append((cfg, env.unwrapped.df))
+        return env
+
+    monkeypatch.setattr(final, "make_train_env", spy_train_env)
+    monkeypatch.setattr(envs, "make_env", spy_make_env)  # run_eval imports it from src.envs at call time
+
+    cfg = final_cfg(name="tiny_clip")
+    cfg["data"]["clip"] = CLIP
+    path = tmp_path / "tiny_clip.yaml"
+    path.write_text(yaml.safe_dump(cfg))
+    out = tmp_path / "runs_final"
+    assert final.main(["--config", str(path), "--seeds", *map(str, CLIP_SEEDS), "--out", str(out),
+                       "--total-steps", "80", "--quiet"]) == 0
+
+    # training: every train env (training + the full-length train metrics episode) saw clipped features
+    assert len(train_dfs) == 2 * len(CLIP_SEEDS)
+    unclipped = final.build_train_frame(final_cfg()["data"], FINAL_START, EVAL_START)
+    for df in train_dfs:
+        assert df[names].abs().to_numpy().max() <= CLIP
+        np.testing.assert_array_equal(df[names].to_numpy(), unclipped[names].clip(-CLIP, CLIP).to_numpy())
+    assert (unclipped[names].abs() > CLIP).to_numpy().any()
+    for s in CLIP_SEEDS:
+        d = out / "tiny_clip" / f"seed{s}"
+        saved = yaml.safe_load((d / "config.yaml").read_text())
+        assert saved["data"]["clip"] == CLIP  # kept, so make_env(cfg, "eval") clips identically
+        # normalizer.json: the stats of the UNCLIPPED final train year, the same as without clip
+        assert splits.load_norm_stats(d / "normalizer.json") == unclipped.attrs["norm_stats"]
+    assert all(end <= EVAL_START for _, end in loader.calls)
+
+    # the single final evaluation (vote): its eval env is clipped too
+    ev = tmp_path / "eval_clip"
+    assert run_eval.main(["--config", str(out / "tiny_clip"), "--seeds", *map(str, CLIP_SEEDS), "--mode", "vote",
+                          "--out", str(ev), "--num-episodes", "2", "--i-am-sure-this-is-final"]) == 0
+    assert len(eval_dfs) == 1
+    ecfg, edf = eval_dfs[0]
+    assert ecfg["data"]["clip"] == CLIP
+    assert edf[names].abs().to_numpy().max() <= CLIP
+    stats = splits.load_norm_stats(out / "tiny_clip" / "seed0" / "normalizer.json")
+    warmup = max(splits.WARMUP, pd.Timedelta(hours=features.warmup_hours("default")))
+    raw = loader.frame.loc[(loader.frame.index >= EVAL_START - warmup) & (loader.frame.index < EVAL_END)]
+    z = (features.build_features(raw, "default").loc[EVAL_START:][names] - pd.Series(stats["mean"])[names]) \
+        / pd.Series(stats["std"])[names]
+    assert (z.abs() > CLIP).to_numpy().any()  # the clip bites on the eval frame
+    np.testing.assert_array_equal(edf[names].to_numpy(), z.clip(-CLIP, CLIP).to_numpy())
+    log = json.loads((ev / "eval_log.json").read_text())
+    assert log["status"] == "complete" and log["config"]["data"]["clip"] == CLIP
+    assert log["eval_period"]["frame_sha256"] == run_eval.frame_sha256(edf)
+
+
 # --- run_eval helpers --------------------------------------------------------------------------
 
 def test_baseline_agents_use_position_indexes():
-    b = run_eval.baseline_agents([-1, 0, 0.5, 1, 2])
+    from src.baselines import AlwaysFlat, BuyAndHold
+    b = run_eval.baseline_agents({"env": {"positions": [-1, 0, 0.5, 1, 2]}})
+    assert isinstance(b["buy_and_hold"], BuyAndHold) and isinstance(b["always_flat"], AlwaysFlat)
     assert b["buy_and_hold"].choose_action_eval(None) == 3 and b["always_flat"].choose_action_eval(None) == 1
+    b = run_eval.baseline_agents({"env": {"positions": [0.0, 1.0]}})
+    assert b["buy_and_hold"].choose_action_eval(None) == 1 and b["always_flat"].choose_action_eval(None) == 0
     with pytest.raises(ValueError):
-        run_eval.baseline_agents([0, 0.5])
+        run_eval.baseline_agents({"env": {"positions": [0, 0.5]}})
 
 
 def test_resolve_paths_against_repo_root(tmp_path, monkeypatch):

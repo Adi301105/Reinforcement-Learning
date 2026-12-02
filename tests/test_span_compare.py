@@ -1,7 +1,10 @@
 """W8 common-span comparison (src.span_compare): the cut on hand-built histories, identity at the own
 start, and an end-to-end run on tiny synthetic fold runs (parent without window, child windows=4).
 W9 report (--report w9): verdict rule, train − val gap from summary.json, equal-span check, no dose
-response; --no-dose-response for the W8 report."""
+response; --no-dose-response for the W8 report.
+W10 report (--report w10 --pairs CHILD:PARENT ...): verdict rule (better / worse / inconclusive /
+undecided, ties), per-feature-set and overall verdicts, controls, candidacy bar, common val span, and an
+end-to-end run on tiny fold runs with two parents, a control and a synthetic `time` feature set."""
 
 from __future__ import annotations
 
@@ -11,6 +14,7 @@ import math
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 from src import ensemble_eval, folds, span_compare as sc, train
 from src.metrics import compute_metrics
@@ -199,7 +203,7 @@ def test_w9_report_rejects_unequal_spans_and_w8_default_unchanged(w9_root):
     with pytest.raises(ValueError, match="equal val spans"):
         sc.build(root, "par", ["win"], seeds=(0, 1), sets=((0, 1),), report="w9")
     with pytest.raises(ValueError, match="unknown report"):
-        sc.build(root, "par", ["win"], seeds=(0, 1), sets=((0, 1),), report="w10")
+        sc.build(root, "par", ["win"], seeds=(0, 1), sets=((0, 1),), report="w11")
     # W8 default: dose response with 2 children, no W9 columns; --no-dose-response drops only that section
     md, csv, results = sc.build(root, "par", ["drop", "win"], seeds=(0, 1), sets=((0, 1),))
     assert [t for t, _ in results][-1] == "Dose response (win vs drop)" and len(results) == 3
@@ -218,3 +222,208 @@ def test_cli_report_and_dose_options(w9_root, tmp_path, capsys):
     assert sc.main(["--root", str(w9_root), "--parent", "par", "--children", "drop", "win", "--seeds", "0", "1",
                     "--no-dose-response"]) == 0
     assert "Dose response" not in capsys.readouterr().out
+
+
+# --- W10 report ---------------------------------------------------------------------------------
+
+def _c10(a_wins, b_wins, pairs, a_mean, b_mean, a_sets, b_sets, n_sets=4, expected=45):
+    return {"a_wins": a_wins, "b_wins": b_wins, "pairs": pairs, "pairs_expected": expected, "a_mean": a_mean,
+            "b_mean": b_mean, "ensembles": {"vote": {"a_higher": a_sets, "b_higher": b_sets, "n": n_sets}}}
+
+
+@pytest.mark.parametrize("c, verdict", [
+    (_c10(23, 22, 45, 0.02, 0.01, 3, 1), "better"),
+    (_c10(45, 0, 45, 0.02, 0.01, 4, 0), "better"),
+    (_c10(22, 23, 45, 0.01, 0.02, 1, 3), "worse"),
+    (_c10(10, 35, 45, 0.01, 0.02, 0, 4), "worse"),
+    (_c10(22, 22, 45, 0.02, 0.01, 4, 0), "inconclusive"),   # 1 tie: 22 wins are not a majority of 45
+    (_c10(30, 15, 45, 0.01, 0.02, 4, 0), "inconclusive"),   # wins but a lower mean
+    (_c10(30, 15, 45, 0.02, 0.01, 2, 2), "inconclusive"),   # 2 of 4 vote sets
+    (_c10(15, 30, 45, 0.01, 0.02, 2, 1), "inconclusive"),   # parent wins pairs but not 3 vote sets
+    (_c10(0, 0, 45, 0.01, 0.01, 0, 0), "inconclusive"),     # all ties (identical runs): neither side
+    (_c10(23, 22, 44, 0.02, 0.01, 3, 1), "undecided (incomplete)"),   # a pair missing
+    (_c10(23, 22, 45, 0.02, 0.01, 3, 0, n_sets=3), "undecided (incomplete)"),   # a vote set missing
+    (_c10(10, 35, 45, 0.01, 0.02, 0, 3, n_sets=3), "undecided (incomplete)"),   # incomplete even if "worse"
+])
+def test_w10_verdict_rule(c, verdict):
+    v = sc.w10_verdict(c, 4)
+    assert v["verdict"] == verdict and v["need_sets"] == 3
+    if c["pairs"] == 45:
+        assert v["need_wins"] == 23
+
+
+def _comp(child, parent, cfs, pfs, verdict):
+    return {"child": child, "parent": parent, "child_fs": cfs, "parent_fs": pfs, "verdict": verdict}
+
+
+def test_w10_feature_set_and_overall_verdicts():
+    comps = [
+        _comp("clip", "base", "default", "default", "worse"),        # control: excluded even if worse
+        _comp("rv", "clip", "returns_vol", "default", "better"),
+        _comp("tech", "clip", "technical", "default", "better"),
+        _comp("time", "clip", "time", "default", "inconclusive"),
+        _comp("drop", "clip", "default", "default", "better"),       # control
+        _comp("drop_rv", "drop", "returns_vol", "default", "inconclusive"),
+        _comp("drop_tech", "drop", "technical", "default", "worse"),
+        _comp("drop_time", "drop", "time", "default", "inconclusive"),
+    ]
+    assert [sc.is_control(c) for c in comps] == [True, False, False, False, True, False, False, False]
+    fsv = sc.w10_feature_set_verdicts(comps)
+    assert list(fsv) == ["returns_vol", "technical", "time"]
+    assert [c["child"] for c in fsv["returns_vol"]["comparisons"]] == ["rv", "drop_rv"]
+    assert {k: d["verdict"] for k, d in fsv.items()} == {
+        "returns_vol": "supported", "technical": "not supported", "time": "not supported"}
+    assert sc.w10_overall(fsv) == "supported"
+    # none supported -> not supported; an undecided comparison (and no worse) -> undecided
+    comps[1]["verdict"] = "inconclusive"
+    assert sc.w10_overall(sc.w10_feature_set_verdicts(comps)) == "not supported"
+    comps[3]["verdict"] = "undecided (incomplete)"
+    fsv = sc.w10_feature_set_verdicts(comps)
+    assert fsv["time"]["verdict"] == "undecided (incomplete)" and sc.w10_overall(fsv) == "undecided (incomplete)"
+    comps[7]["verdict"] = "worse"   # worse settles it even with an undecided comparison
+    assert sc.w10_feature_set_verdicts(comps)["time"]["verdict"] == "not supported"
+    comps[3]["verdict"], comps[7]["verdict"] = "better", "undecided (incomplete)"   # better + undecided
+    assert sc.w10_feature_set_verdicts(comps)["time"]["verdict"] == "undecided (incomplete)"
+    assert sc.w10_feature_set_verdicts(comps[:1] + comps[4:5]) == {}   # only controls
+    assert sc.w10_overall({}) == "not supported"
+
+
+def test_w10_flat_bar_and_common_val_span():
+    spans = pd.DataFrame({"fold": [1, 2], "span_start": [pd.Timestamp("2026-01-01")] * 2,
+                          "scored_hours": [100, 100], "always_flat": [0.01, 0.03]})   # fold mean 0.02
+    res = {"spans": spans, "sets": ((0,), (1,), (2,), (3,))}
+    rows = [{"a": x} for x in (0.03, 0.02, 0.05, 0.01)]   # 0.02 is a tie: not beating
+    c = {"ensembles": {"vote": {"rows": rows}}}
+    b = sc.flat_bar(res, c)
+    assert b["flat"] == pytest.approx(0.02) and (b["beats"], b["n"], b["need"], b["met"]) == (2, 4, 3, False)
+    rows[1]["a"] = 0.021
+    assert sc.flat_bar(res, c)["met"]
+    rows[3]["a"] = math.nan   # a missing set: incomplete, never met
+    b = sc.flat_bar(res, c)
+    assert (b["n"], b["complete"], b["met"]) == (3, False, False)
+
+    other = spans.copy()
+    sc.check_common_val_span([("x", {"a": "x", "b": "p", "spans": spans}), ("y", {"a": "y", "b": "p", "spans": other})])
+    other.loc[1, "scored_hours"] = 99
+    with pytest.raises(ValueError, match="same val span"):
+        sc.check_common_val_span([("x", {"a": "x", "b": "p", "spans": spans}),
+                                  ("y", {"a": "y", "b": "p", "spans": other})])
+    late = spans.copy()
+    late.loc[0, "span_start"] = pd.Timestamp("2026-01-01 03:00")
+    with pytest.raises(ValueError, match="fold1"):
+        sc.check_common_val_span([("x", {"a": "x", "b": "p", "spans": spans}), ("y", {"a": "y", "b": "p", "spans": late})])
+    missing = spans.copy()
+    missing["span_start"] = [None, pd.Timestamp("2026-01-01")]   # a fold without data is skipped
+    sc.check_common_val_span([("x", {"a": "x", "b": "p", "spans": spans}), ("y", {"a": "y", "b": "p", "spans": missing})])
+
+
+def test_w10_config_feature_set(tmp_path):
+    for k, fs in ((1, "time"), (2, None)):
+        d = tmp_path / f"fold{k}" / "cfg" / "seed0"
+        d.mkdir(parents=True)
+        data = {"train_start": "x"} if fs is None else {"feature_set": fs}
+        (d / "config.yaml").write_text(yaml.safe_dump({"data": data}))
+    assert sc.config_feature_set(tmp_path, "cfg", [1], [0, 1]) == "time"
+    assert sc.config_feature_set(tmp_path, "cfg", [2], [0]) == "default"   # absent = default
+    with pytest.raises(ValueError, match="one data.feature_set"):
+        sc.config_feature_set(tmp_path, "cfg", [1, 2], [0])
+    with pytest.raises(ValueError, match="no config.yaml"):
+        sc.config_feature_set(tmp_path, "nope", [1, 2], [0])
+
+
+@pytest.fixture
+def w10_root(long_loader, tmp_path):  # noqa: F811
+    """Tiny fold runs, two parents: par (default) -> ctl (dropout, control), tm (time); ctl -> tmd (time +
+    dropout). Vote ensembles s0-1."""
+    root = tmp_path / "wft"
+    fs = tiny_fold_set()
+    par, ctl, tm, tmd = (tiny_cfg(n) for n in ("par", "ctl", "tm", "tmd"))
+    ctl["agent"]["dropout"] = tmd["agent"]["dropout"] = 0.2
+    tm["data"]["feature_set"] = tmd["data"]["feature_set"] = "time"
+    for k in (1, 2):
+        for cfg in (par, ctl, tm, tmd):
+            for seed in (0, 1):
+                assert train.run(folds.derive_fold_config(cfg, fs, k), seed, out=root / f"fold{k}",
+                                 verbose=False)["status"] == "ok"
+            ensemble_eval.evaluate_config(root / f"fold{k}" / cfg["name"], "final", verbose=False,
+                                          seeds=[0, 1], mode="vote")
+    return root
+
+
+W10_PAIRS = [("ctl", "par"), ("tm", "par"), ("tmd", "ctl")]
+
+
+def test_w10_report_end_to_end(w10_root):
+    root = w10_root
+    md, csv, results = sc.build(root, None, None, seeds=(0, 1), sets=((0, 1),), report="w10", pairs=W10_PAIRS)
+    assert [t for t, _ in results] == ["ctl vs par", "tm vs par", "tmd vs ctl"]
+    res = {t: r for t, r in results}
+    assert (res["ctl vs par"]["a_fs"], res["ctl vs par"]["b_fs"]) == ("default", "default")
+    assert (res["tm vs par"]["a_fs"], res["tmd vs ctl"]["a_fs"], res["tmd vs ctl"]["b_fs"]) == ("time", "time", "default")
+    # the time feature set really changed the observation (9 features + 2) and the span did not move
+    assert sc.Histories(root).single(1, "tm", 0) is not None
+    starts = {r["spans"]["span_start"].iloc[0] for r in res.values()}
+    assert len(starts) == 1
+    verdicts = {}
+    for t, r in results:
+        c = sc.criteria(r)
+        assert c["pairs"] == 4 and c["a_wins"] + c["b_wins"] <= 4
+        v = sc.w10_verdict(c, 1)
+        assert v["complete"] and v["verdict"] in ("better", "worse", "inconclusive")
+        assert v["need_wins"] == 3 and v["need_sets"] == 1
+        verdicts[t] = v["verdict"]
+        assert f"**Verdict: {v['verdict']}**" in md
+    comps = [{"child": r["a"], "parent": r["b"], "child_fs": r["a_fs"], "parent_fs": r["b_fs"],
+              "verdict": verdicts[t]} for t, r in results]
+    fsv = sc.w10_feature_set_verdicts(comps)
+    assert list(fsv) == ["time"] and len(fsv["time"]["comparisons"]) == 2   # the control is excluded
+    assert f"| `time` | `tm` vs `par`: {verdicts['tm vs par']}; `tmd` vs `ctl`: {verdicts['tmd vs ctl']} | " \
+           f"{fsv['time']['verdict']} |" in md
+    assert f"W10 overall (supported if at least one feature set is supported): **{sc.w10_overall(fsv)}**" in md
+    # summary first, then details; control marked; per-fold singles and vote ensembles; candidacy bar
+    assert md.startswith("# W10 compact feature sets") and md.index("Per feature set") < md.index("## `ctl` (A, child) vs `par` (B, parent)")
+    assert "control (both `default`)" in md and "not part of the W10 verdict" in md
+    assert "feature set `time` (parent `default`)" in md
+    assert "Candidacy bar" in md and "| `tm` | `time` |" in md and "| `ctl` | `default` |" not in md
+    assert "A single-seed excess mean ± std (n)" in md and "Vote ensembles per fold" in md
+    assert "Reported, not criteria" in md and "Parent against the child" in md and "W9" not in md
+    # the per-fold single-seed mean in the details equals the seeds' stored final val excess
+    s = json.loads((root / "fold1" / "tm" / "seed0" / "summary.json").read_text())
+    s1 = json.loads((root / "fold1" / "tm" / "seed1" / "summary.json").read_text())
+    m = (s["final_val_excess_return"] + s1["final_val_excess_return"]) / 2
+    assert sc._pct(m) in md
+    # tidy CSV: common cut only, with role / feature set / control
+    assert "cut" not in csv.columns and {"role", "feature_set", "control"} <= set(csv.columns)
+    sub = csv[csv["comparison"] == "tmd vs ctl"]
+    assert set(zip(sub["config"], sub["role"], sub["feature_set"])) == {("tmd", "child", "time"),
+                                                                       ("ctl", "parent", "default")}
+    assert not sub["control"].any() and csv[csv["comparison"] == "ctl vs par"]["control"].all()
+    assert len(csv[csv["kind"] == "single"]) == 3 * 2 * 2 * 2   # comparisons x configs x folds x seeds
+    with pytest.raises(ValueError, match="pairs"):
+        sc.build(root, "par", ["ctl"], seeds=(0, 1), sets=((0, 1),), report="w10")
+    with pytest.raises(ValueError, match="pairs"):
+        sc.build(root, "par", ["ctl"], seeds=(0, 1), sets=((0, 1),), report="w9", pairs=W10_PAIRS)
+
+
+def test_w10_incomplete_and_cli(w10_root, tmp_path, capsys):
+    root = w10_root
+    sdir = root / "fold2" / "tm" / "seed1"
+    summary = json.loads((sdir / "summary.json").read_text())
+    (sdir / "summary.json").write_text(json.dumps({**summary, "status": "diverged"}))
+    md, _, results = sc.build(root, None, None, seeds=(0, 1), sets=((0, 1),), report="w10", pairs=W10_PAIRS)
+    c = sc.criteria(dict(results)["tm vs par"])
+    assert sc.w10_verdict(c, 1)["verdict"] == "undecided (incomplete)"
+    assert "| `tm` | `par` |" in md and "undecided (incomplete)" in md and "### Warnings" in md
+    out, csv = tmp_path / "w10.md", tmp_path / "w10.csv"
+    args = ["--root", str(root), "--seeds", "0", "1", "--report", "w10", "--out", str(out), "--csv", str(csv),
+            "--pairs"] + [f"{a}:{b}" for a, b in W10_PAIRS]
+    assert sc.main(args) == 0
+    assert out.read_text().startswith("# W10 compact feature sets") and len(pd.read_csv(csv)) > 0
+    for bad in (["--report", "w10"],                                        # no --pairs
+                ["--report", "w10", "--pairs", "tm"],                      # not CHILD:PARENT
+                ["--report", "w10", "--pairs", "tm:par", "--parent", "par"],
+                ["--pairs", "tm:par", "--parent", "par", "--children", "tm"],   # --pairs without w10
+                ["--report", "w9", "--children", "ctl"]):                   # w9 still needs --parent
+        with pytest.raises(SystemExit):
+            sc.main(["--root", str(root), "--seeds", "0", "1"] + bad)
+    capsys.readouterr()
