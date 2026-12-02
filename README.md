@@ -12,6 +12,32 @@ pip install -r requirements.txt
 pytest -q   # checks Python version, pinned packages and that TradingEnv runs
 ```
 
+## Running experiments
+
+One run (one config × one seed) on CPU with one thread, written to `runs/<name>/seed<k>/`
+(`config.yaml`, `normalizer.json`, `model.pt` = best checkpoint on val, `model_final.pt`,
+`train_log.csv`, `val_history.pkl`, `summary.json`; see the docstring of `src/train.py`):
+
+```bash
+python -m src.train --config configs/dqn_baseline.yaml --seed 0          # --overwrite to replace a completed run
+```
+
+A sweep runs every config × its `seeds` list (or `--seeds`) as parallel subprocesses
+(`OMP_NUM_THREADS=1`, 16 workers by default, see the benchmark below). It is resumable: runs
+whose `summary.json` says `ok` or `diverged` are skipped, `failed` or missing runs are rerun,
+and a crashed or killed run is marked `status: failed` with the end of its `sweep.log`.
+Ctrl-C stops the sweep; rerun the same command to resume.
+
+```bash
+python -m src.sweep --configs configs/dqn_baseline.yaml configs/dqn_double.yaml configs/dqn_dueling.yaml \
+    --summary-out results/sweep_algo.csv                                  # [--workers 16] [--seeds 0 1] [--timeout S]
+python -m src.sweep --configs configs/dqn_*.yaml --report-only            # only aggregate existing runs
+```
+
+The report gives, per config, mean ± std over seeds of the best checkpoint and the final
+weights: val excess return, val Sharpe, val trades, val share of steps short (-1), train Sharpe
+and the train − val Sharpe gap. `--summary-out` writes the per-run rows and these aggregates as CSV.
+
 ## CPU vs MPS benchmark
 
 `python -m src.bench` (raw numbers in `results/benchmark.csv`; `--quick` runs a smoke test and writes the gitignored `results/benchmark_quick.csv` instead). Medians of 3 timed repeats after warm-up (except parallel scaling, see below); MPS timings end with `torch.mps.synchronize()`.

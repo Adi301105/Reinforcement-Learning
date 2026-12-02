@@ -39,7 +39,9 @@ Run directory runs/<cfg.name>/seed<k>/:
     kind=final_eval  the same for the final weights (not written if the run diverged).
   Columns that do not apply to a row are empty.
 - summary.json      one row of the experiment log: the contract fields (unprefixed val_* = the
-                    best checkpoint), best_val_* and final_val_* (all metrics of both), best_step,
+                    best checkpoint), best_val_* and final_val_* (all metrics of both), best_train_*
+                    and final_train_* (the same metrics for one greedy episode over the whole train
+                    split, see train_split_metrics; null if there is no such checkpoint), best_step,
                     final_step, select_metric, git_commit + git_dirty, total_steps (= steps
                     actually trained) and total_steps_planned. Non-finite numbers become null.
 
@@ -69,7 +71,6 @@ import datetime as dt
 import json
 import math
 import shutil
-import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -81,7 +82,8 @@ import yaml
 
 from src.agents.dqn import DQNAgent, DQNConfig, train_dqn
 from src.envs import make_env
-from src.metrics import compute_metrics, position_key, run_episode
+from src.metrics import METRIC_KEYS, compute_metrics, position_key, run_episode
+from src.run_summary import SUMMARY_METRICS, git_info, summary_template
 from src.splits import EVAL_START, get_splits, save_norm_stats
 from src.utils import set_seed
 
@@ -164,17 +166,6 @@ def prepare_run_dir(run_dir: Path, overwrite: bool) -> None:
     run_dir.mkdir(parents=True)
 
 
-def git_info() -> tuple[str | None, bool | None]:
-    try:
-        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
-                                text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,  # incl. untracked, non-ignored
-                               capture_output=True, text=True, check=True).stdout.strip() != ""
-        return commit, dirty
-    except (OSError, subprocess.CalledProcessError):
-        return None, None
-
-
 def _clean(x):
     """JSON-safe: numpy scalars -> python, non-finite floats -> None."""
     if isinstance(x, dict):
@@ -210,6 +201,9 @@ def flat_metrics(m: dict, positions) -> dict:
     for p in positions:
         out[f"act_{position_key(p)}"] = float(dist.get(position_key(p), 0.0))
     return out
+
+
+assert set(SUMMARY_METRICS) == set(METRIC_KEYS), "src.run_summary.SUMMARY_METRICS out of sync with METRIC_KEYS"
 
 
 def prefixed(m: dict | None, prefix: str) -> dict:
@@ -265,6 +259,21 @@ def build_train_log(logs: dict, agent: DQNAgent, positions, final: tuple[int, di
     return df
 
 
+def train_split_metrics(agent, cfg: dict, seed: int) -> dict:
+    """compute_metrics of one greedy episode over the WHOLE train split.
+
+    Deterministic and full length, unlike the training env: a dedicated train env is built from
+    a cfg copy with env.max_episode_duration = "max" (so it starts at the first train candle),
+    and set_seed(seed) is called right before the episode, so the library's random initial
+    position (drawn from the global np.random) is the same for the best and final weights and
+    across reruns."""
+    eval_cfg = {**cfg, "env": {**cfg["env"], "max_episode_duration": "max"}}
+    env = make_env(eval_cfg, "train")
+    check_no_eval_data({"train": env})
+    set_seed(seed)
+    return compute_metrics(run_episode(agent, env))
+
+
 # --- the run ---------------------------------------------------------------------------------
 
 def run(cfg: dict, seed: int, out="runs", overwrite: bool = False, verbose: bool = True) -> dict:
@@ -275,18 +284,15 @@ def run(cfg: dict, seed: int, out="runs", overwrite: bool = False, verbose: bool
     t0 = time.perf_counter()
     commit, dirty = git_info()
     agent_cfg = cfg.get("agent", {})
-    summary: dict[str, Any] = {
-        "run_id": f"{cfg['name']}_seed{seed}", "config_name": cfg["name"], "parent": cfg.get("parent"),
-        "group": cfg.get("group"), "change": cfg.get("change"), "algo": agent_cfg.get("algo", "dqn"),
-        "seed": seed, "git_commit": commit, "git_dirty": dirty,
-        "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-        "device": cfg.get("train", {}).get("device", "cpu"), "wall_time_s": None,
-        "total_steps": 0, "total_steps_planned": cfg.get("train", {}).get("total_steps"),
-        "best_step": None, **prefixed(None, "val_"), "train_last_return": None,
-        "status": "failed", "notes": "", "select_metric": cfg.get("train", {}).get("select_metric", "excess_return"),
-        **prefixed(None, "best_val_"), **prefixed(None, "final_val_"), "final_step": None,
-        "n_evals": 0, "n_episodes": 0,
-    }
+    summary: dict[str, Any] = summary_template(
+        run_id=f"{cfg['name']}_seed{seed}", config_name=cfg["name"], parent=cfg.get("parent"),
+        group=cfg.get("group"), change=cfg.get("change"), algo=agent_cfg.get("algo", "dqn"),
+        seed=seed, git_commit=commit, git_dirty=dirty,
+        timestamp=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        device=cfg.get("train", {}).get("device", "cpu"),
+        total_steps=0, total_steps_planned=cfg.get("train", {}).get("total_steps"),
+        status="failed", notes="", select_metric=cfg.get("train", {}).get("select_metric", "excess_return"),
+        n_evals=0, n_episodes=0)
     try:
         resolved = resolve_config(cfg, seed, run_dir)
         summary.update(select_metric=resolved["train"]["select_metric"], device=resolved["train"]["device"],
@@ -344,7 +350,14 @@ def run(cfg: dict, seed: int, out="runs", overwrite: bool = False, verbose: bool
             tracker.history.to_pickle(run_dir / "val_history.pkl")
         build_train_log(logs, agent, positions, final).to_csv(run_dir / "train_log.csv", index=False)
 
+        # Greedy evaluation on the TRAIN split (overfitting check), after training so that
+        # training itself is unchanged; see train_split_metrics.
+        best_train = (train_split_metrics(DQNAgent.load(run_dir / "model.pt"), resolved, seed)
+                      if tracker.step is not None else None)
+        final_train = train_split_metrics(agent, resolved, seed) if final else None
+
         summary.update(
+            **prefixed(best_train, "best_train_"), **prefixed(final_train, "final_train_"),
             total_steps=steps_done, best_step=tracker.step, **prefixed(tracker.metrics, "val_"),
             **prefixed(tracker.metrics, "best_val_"), **prefixed(final[1] if final else None, "final_val_"),
             final_step=final[0] if final else None,

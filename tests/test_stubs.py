@@ -226,7 +226,7 @@ def test_baseline_config_works_with_get_splits(loader):
     cfg = yaml.safe_load((ROOT / "configs" / "dqn_baseline.yaml").read_text())
     for key in ("name", "parent", "change", "group", "data", "env", "agent", "train", "seeds"):
         assert key in cfg
-    assert cfg["seeds"] == [0, 1, 2]
+    assert cfg["seeds"] == [0, 1, 2, 3, 4]
     out = splits.get_splits(cfg)
     assert set(out) == {"train", "val"}
     assert out["train"].index.min() == ts("2025-08-17") and out["val"].index.min() == ts("2026-06-17")

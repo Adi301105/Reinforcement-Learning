@@ -7,4 +7,4 @@ env:   {positions: [-1, 0, 0.5, 1, 2], trading_fees: 0.0001, borrow_interest_rat
         reward: log_return, windows: null, max_episode_duration: max}
 agent: {algo: dqn, double: false, dueling: true, n_step: 1, hidden: [128, 128], lr: 1.0e-4, gamma: 0.99}
 train: {total_steps: 300000, eval_every: 10000, device: cpu, select_metric: excess_return}
-seeds: [0, 1, 2]
+seeds: [0, 1, 2, 3, 4]

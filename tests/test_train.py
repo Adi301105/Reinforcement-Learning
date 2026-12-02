@@ -326,3 +326,62 @@ def test_diverged_before_first_eval_notes_missing_checkpoint(loader, tmp_path, m
     assert s["best_step"] is None and s["n_evals"] == 0
     assert json.loads((tmp_path / "runs" / "tiny_dqn" / "seed0" / "summary.json").read_text()) == \
         json.loads(json.dumps(s))
+
+
+# --- greedy evaluation on the train split --------------------------------------------------------
+
+@pytest.mark.parametrize("max_duration", ["max", 48])
+def test_train_split_metrics_full_length_and_reproducible(loader, tmp_path, max_duration):
+    from src.utils import set_seed
+    cfg = train_cfg()
+    cfg["env"]["max_episode_duration"] = max_duration
+    s = do_run(tmp_path, cfg, seed=2)
+    run_dir = tmp_path / "runs" / "tiny_dqn" / "seed2"
+    for prefix in ("best_train_", "final_train_"):
+        for k in METRICS:
+            assert s[prefix + k] is not None
+    resolved = yaml.safe_load((run_dir / "config.yaml").read_text())
+    assert resolved["env"]["max_episode_duration"] == max_duration  # training config unchanged
+    full = {**resolved, "env": {**resolved["env"], "max_episode_duration": "max"}}
+    n_train = len(splits.get_splits(resolved)["train"])
+    for prefix, ckpt in (("best_train_", "model.pt"), ("final_train_", "model_final.pt")):
+        set_seed(2)
+        hist = run_episode(DQNAgent.load(run_dir / ckpt), envs.make_env(full, "train"))
+        assert len(hist) == n_train  # whole train split, not a 48-step window
+        assert compute_metrics(hist) == {k: s[prefix + k] for k in METRICS}
+    # train_split_metrics itself is deterministic (re-seeds before the episode)
+    agent = DQNAgent.load(run_dir / "model.pt")
+    np.random.seed(123)
+    a = train.train_split_metrics(agent, resolved, 2)
+    np.random.seed(456)
+    assert train.train_split_metrics(agent, resolved, 2) == a
+
+
+def test_train_split_metrics_null_when_diverged_before_any_checkpoint(loader, tmp_path, monkeypatch):
+    real_update = DQNAgent.update
+
+    def update(self):
+        out = real_update(self)
+        if self.num_updates >= 30:
+            out["loss"] = float("nan")
+        return out
+    monkeypatch.setattr(DQNAgent, "update", update)
+    s = do_run(tmp_path)
+    assert s["status"] == "diverged"
+    assert all(s[p + k] is None for p in ("best_train_", "final_train_") for k in METRICS)
+
+
+def test_summary_keys_shared_with_sweep(loader, tmp_path):
+    from src import sweep
+    from src.run_summary import SUMMARY_KEYS
+    s = do_run(tmp_path)
+    assert list(s) == list(SUMMARY_KEYS)
+    on_disk = json.loads((tmp_path / "runs" / "tiny_dqn" / "seed0" / "summary.json").read_text())
+    assert list(on_disk) == list(SUMMARY_KEYS)
+    cfg_path = tmp_path / "tiny.yaml"
+    cfg_path.write_text(yaml.safe_dump(train_cfg()))
+    job = sweep.expand_jobs(sweep.load_configs([cfg_path]), seeds=[0])[0]
+    sweep.write_failed_summary(job, tmp_path / "crashed", "killed", None)
+    crashed = json.loads((tmp_path / "crashed" / "summary.json").read_text())
+    assert set(crashed) == set(on_disk)
+    assert crashed["total_steps_planned"] == on_disk["total_steps_planned"] == TOTAL_STEPS
