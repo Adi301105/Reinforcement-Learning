@@ -160,7 +160,16 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - **Parent and children:** parent is Dueling + γ 0.999 (`dqn_dueling_gamma0999`). Children change only `env.windows`: **24** and **72**. The env stacks the last *N* observations, and the agent flattens them, e.g. 24 × 7 = 168 inputs. The network otherwise stays the same.
   - **Report:** the same format as W7, i.e. single seeds, 5-seed ensembles (s0-4, s5-9, s10-14) and the 10-seed ensemble (s5-14). W8 uses **vote** ensembles, the leading mode for the parent in W7.
   - **Caveat:** with `windows` = N, the env starts its episodes at hour N − 1 of the split. Val is therefore scored on 1,441 h (N = 24) or 1,393 h (N = 72) instead of 1,464 h, and market and always-flat references are computed on the same shortened span.
-- **How it's judged** (fixed before the results), against the parent on the same folds and seeds:
+- **Measurement amendment** (decided before any W8 results, after measuring the spans):
+  - **The shortened span matters.** Val is scored on 1,393 / 1,441 / 1,441 h for windows 24 and 1,345 / 1,393 / 1,393 h for windows 72 (folds 1 / 2 / 3; fold 1's val window is only 1,416 h). That moves the market return per fold:
+    - parent: +9.1 / −12.4 / −4.3%;
+    - win24: +11.3 / −14.8 / −2.5%;
+    - win72: +12.2 / −11.0 / −1.0%.
+    
+    Shifts of 2–3 points are the size of the effects being judged.
+  - **Primary comparison:** therefore made on a **common span**. For each child (24 or 72), the parent's val histories (single seeds and ensembles) are cut to start at the child's first scored hour, and all metrics, including the market and always-flat references, are recomputed on that same span.
+  - **Secondary:** the uncut numbers are reported alongside.
+- **How it's judged** (fixed before the results), against the parent on the same folds and seeds, on the common span:
   1. **Single seeds:** final val excess beats the parent in most of the 45 (fold, seed) pairs, and the mean over folds × seeds is higher.
   2. **Vote ensembles:** the fold-mean excess of s0-4, s5-9, s10-14 and s5-14 is higher than the parent's same ensembles in at least 3 of 4.
   3. **Turnover:** mean final val n_trades is lower than the parent's.

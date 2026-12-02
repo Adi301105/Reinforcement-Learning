@@ -91,7 +91,7 @@ import pandas as pd
 import torch
 import yaml
 
-from src.agents.dqn import DQNAgent, DQNConfig, train_dqn
+from src.agents.dqn import DQNAgent, DQNConfig, obs_dim_of, train_dqn
 from src.envs import make_env
 from src.metrics import METRIC_KEYS, compute_metrics, position_key, run_episode
 from src.run_summary import SUMMARY_METRICS, fold_fields, git_info, make_run_id, summary_template
@@ -352,8 +352,8 @@ def run(cfg: dict, seed: int, out="runs", overwrite: bool = False, verbose: bool
             save_norm_stats(stats, run_dir / "normalizer.json")
         filled_hours = get_splits(resolved)["train"].attrs.get("filled_hours", [])
 
-        agent = DQNAgent(train_env.observation_space.shape[0], train_env.action_space.n,
-                         DQNConfig.from_cfg(resolved, seed=seed))
+        agent = DQNAgent(obs_dim_of(train_env.observation_space), train_env.action_space.n,
+                         DQNConfig.from_cfg(resolved, seed=seed), obs_shape=train_env.observation_space.shape)
         tracker = BestTracker(tcfg["select_metric"], run_dir)
         last: dict[str, Any] = {}
 

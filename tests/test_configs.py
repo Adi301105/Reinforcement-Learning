@@ -4,6 +4,7 @@
   the one documented exception is dqn_dueling_train2y_wf (one conceptual change, "2-year history
   with steps scaled to the same passes over the data"), which adds data.train_years: 2 and sets
   train.total_steps: 600000 (MULTI_LEAF_EXCEPTIONS);
+- every child of dqn_dueling_gamma0999 (W8: env.windows 24 / 72) changes exactly ONE leaf too;
 - parents exist, names are unique and match the file names, no config reaches the eval period;
 - every config is accepted by DQNConfig.from_cfg and its env settings by make_env + train_dqn
   (offline: splits._load_raw is monkeypatched with synthetic hourly OHLCV covering every config's
@@ -18,7 +19,7 @@ import pytest
 import yaml
 
 from src import splits
-from src.agents.dqn import DQNAgent, DQNConfig, train_dqn
+from src.agents.dqn import DQNAgent, DQNConfig, obs_dim_of, train_dqn
 from src.envs import make_env
 from src.splits import EVAL_START
 from src.train import check_no_eval_data
@@ -31,6 +32,7 @@ CONFIGS = {p.stem: yaml.safe_load(p.read_text()) for p in CONFIG_PATHS}
 IDENTITY_KEYS = {"name", "parent", "change", "group"}
 GROUPS = {"baseline", "algo", "hparam", "arch", "features", "reward", "training"}
 DUELING_CHILDREN = sorted(n for n, c in CONFIGS.items() if c.get("parent") == "dqn_dueling")
+GAMMA0999_CHILDREN = sorted(n for n, c in CONFIGS.items() if c.get("parent") == "dqn_dueling_gamma0999")
 # children that make one CONCEPTUAL change spread over several leaves: {name: {leaf: value}}
 MULTI_LEAF_EXCEPTIONS = {
     "dqn_dueling_train2y_wf": {("data", "train_years"): 2, ("train", "total_steps"): 600000},
@@ -91,6 +93,25 @@ def test_dueling_child_changes_exactly_one_leaf(name):
     else:
         assert len(other) == 1, f"{name} changes {sorted(other)} vs dqn_dueling (must be exactly one)"
     assert child[("seeds",)] == [0, 1, 2, 3, 4]
+    assert isinstance(CONFIGS[name]["change"], str) and CONFIGS[name]["change"]
+
+
+def test_expected_gamma0999_children_exist():
+    expected = {"dqn_dueling_gamma0999_win24": 24, "dqn_dueling_gamma0999_win72": 72}
+    assert set(expected) <= set(GAMMA0999_CHILDREN)
+    for name, windows in expected.items():
+        cfg = CONFIGS[name]
+        assert cfg["env"]["windows"] == windows and type(cfg["env"]["windows"]) is int
+        assert cfg["group"] == "arch" and cfg["change"] == f"observation window {windows} h"
+
+
+@pytest.mark.parametrize("name", GAMMA0999_CHILDREN)
+def test_gamma0999_child_changes_exactly_one_leaf(name):
+    parent, child = leaves(CONFIGS["dqn_dueling_gamma0999"]), leaves(CONFIGS[name])
+    assert set(parent) == set(child), f"{name}: different keys {set(parent) ^ set(child)}"
+    other = {k for k in child if parent[k] != child[k] and k[0] not in IDENTITY_KEYS}
+    assert len(other) == 1, f"{name} changes {sorted(other)} vs dqn_dueling_gamma0999 (must be exactly one)"
+    assert child[("seeds",)] == parent[("seeds",)] == [0, 1, 2, 3, 4]
     assert isinstance(CONFIGS[name]["change"], str) and CONFIGS[name]["change"]
 
 
@@ -162,7 +183,10 @@ def test_config_env_and_short_training(long_loader, name):
     small = {"batch_size": 32, "learning_starts": 50, "train_freq": 2, "target_update": 100, "eps_decay_steps": 200}
     dqn_cfg = DQNConfig.from_cfg({**cfg, "agent": {**cfg["agent"], **small}}, seed=0)
     set_seed(0)
-    agent = DQNAgent(train_env.observation_space.shape[0], train_env.action_space.n, dqn_cfg)
+    space = train_env.observation_space
+    windows = cfg["env"].get("windows")
+    assert space.shape == ((7,) if windows is None else (windows, 7))
+    agent = DQNAgent(obs_dim_of(space), train_env.action_space.n, dqn_cfg, obs_shape=space.shape)
     duration = cfg["env"]["max_episode_duration"]
     steps = 400 if duration == "max" else 2 * int(duration) + 50  # at least two full episodes
     logs = train_dqn(agent, train_env, steps, seed=0, log_every=100, stop_on_nonfinite=True)

@@ -4,6 +4,9 @@
 # sweep's temporary per-job logs (moved into the run dir as sweep.log when the job ends)
 /runs/**/model*.pt
 /runs/**/.seed*.sweep.log
+# Walk-forward runs (runs/<fold_set>/fold<k>/...): val_history.pkl is not committed from W8 on (size;
+# summaries / train logs / ensemble metrics are). Files committed before this rule stay tracked.
+/runs/*/fold*/**/val_history.pkl
 render_logs/
 
 # Python

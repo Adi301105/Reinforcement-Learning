@@ -19,6 +19,9 @@ Conventions
   the agent's own np.random.Generator seeded with cfg.seed; env.action_space.sample() is
   never used. Network init uses the torch global RNG: call set_seed(seed) before building
   the agent.
+- Observations of any shape (e.g. gym-trading-env with env.windows = N returns (N, n_features))
+  are flattened in C order (reshape(-1)) wherever the agent consumes them (acting, Q-values,
+  replay buffer); obs_dim is their total size (obs_dim_of(space)). The network is the same MLP.
 - Threads: for speed, the entrypoint (train.py / sweep worker / sanity script) must call
   torch.set_num_threads(1) (and set OMP_NUM_THREADS=1) before training; see README benchmark.
   This module does not change global torch settings.
@@ -119,6 +122,16 @@ class DQNConfig:
         return cls(**kwargs)
 
 
+def obs_dim_of(space) -> int:
+    """Flattened size of an observation space (1-D: shape[0]; windowed (N, F): N * F)."""
+    return int(np.prod(space.shape))
+
+
+def flat_obs(obs) -> np.ndarray:
+    """An observation as a 1-D float32 vector (C-order flatten; a no-op for 1-D observations)."""
+    return np.asarray(obs, np.float32).reshape(-1)
+
+
 class QNetwork(nn.Module):
     """MLP obs -> Q-values, ReLU hidden layers, linear output."""
 
@@ -177,11 +190,12 @@ class ReplayBuffer:
         return self.size
 
     def add(self, obs, action, reward, next_obs, terminated) -> None:
+        """obs / next_obs of any shape with obs_dim elements are stored flattened (C order)."""
         i = self.pos
-        self.obs[i] = obs
+        self.obs[i] = np.asarray(obs).reshape(-1)
         self.action[i] = action
         self.reward[i] = reward
-        self.next_obs[i] = next_obs
+        self.next_obs[i] = np.asarray(next_obs).reshape(-1)
         self.terminated[i] = float(terminated)
         self.pos = (i + 1) % self.capacity
         self.size = min(self.size + 1, self.capacity)
@@ -211,9 +225,15 @@ def double_dqn_targets(reward: torch.Tensor, terminated: torch.Tensor, next_q_ta
 
 
 class DQNAgent:
-    def __init__(self, obs_dim: int, n_actions: int, cfg: DQNConfig):
+    def __init__(self, obs_dim: int, n_actions: int, cfg: DQNConfig, obs_shape=None):
+        """obs_dim = flattened observation size (obs_dim_of(env.observation_space)); obs_shape is
+        the env's raw observation shape, kept for information (default (obs_dim,))."""
         self.cfg = cfg
         self.obs_dim, self.n_actions = int(obs_dim), int(n_actions)
+        self.obs_shape = tuple(int(d) for d in obs_shape) if obs_shape is not None else (self.obs_dim,)
+        if int(np.prod(self.obs_shape)) != self.obs_dim:
+            raise ValueError(f"obs_shape {self.obs_shape} has {int(np.prod(self.obs_shape))} elements, "
+                             f"obs_dim is {self.obs_dim}")
         self.device = get_device(cfg.device)
         self.rng = np.random.default_rng(cfg.seed)
         self.q = make_q_network(self.obs_dim, self.n_actions, cfg).to(self.device)
@@ -235,13 +255,13 @@ class DQNAgent:
 
     @torch.no_grad()
     def greedy_action(self, obs) -> int:
-        x = torch.as_tensor(np.asarray(obs, np.float32).reshape(1, -1), device=self.device)
+        x = torch.as_tensor(flat_obs(obs)[None], device=self.device)
         return int(self.q(x).argmax(dim=1).item())
 
     @torch.no_grad()
     def q_values(self, obs) -> np.ndarray:
         """Q(obs, .) of the online network as a float32 array of shape (n_actions,)."""
-        x = torch.as_tensor(np.asarray(obs, np.float32).reshape(1, -1), device=self.device)
+        x = torch.as_tensor(flat_obs(obs)[None], device=self.device)
         return self.q(x)[0].cpu().numpy()
 
     def choose_action_eval(self, state) -> int:
@@ -284,7 +304,7 @@ class DQNAgent:
 
     # --- checkpoints ------------------------------------------------------------------------
     def save(self, path) -> None:
-        """Write the online Q-network weights + DQNConfig + obs_dim + n_actions (+ step counters)
+        """Write the online Q-network weights + DQNConfig + obs_dim (+ obs_shape) + n_actions (+ step counters)
         with torch.save. Replay buffer, optimizer and target network are not saved: a loaded
         agent is for evaluation (choose_action_eval), not for resuming training."""
         path = Path(path)
@@ -294,6 +314,7 @@ class DQNAgent:
             "algo": "dqn",
             "config": dataclasses.asdict(self.cfg),
             "obs_dim": self.obs_dim,
+            "obs_shape": list(self.obs_shape),
             "n_actions": self.n_actions,
             "num_steps": self.num_steps,
             "num_updates": self.num_updates,
@@ -305,14 +326,15 @@ class DQNAgent:
         """Rebuild an agent from save(): identical greedy actions. The target network is set
         to the online weights. Does not touch the global torch RNG (network init is forked).
         The saved DQNConfig restores the architecture (dueling) and the double flag; checkpoints
-        written before these flags existed have no such keys and load as vanilla DQN."""
+        written before these flags existed have no such keys and load as vanilla DQN; checkpoints
+        without obs_shape (written before windowed observations) get obs_shape = (obs_dim,)."""
         ckpt = torch.load(Path(path), map_location="cpu", weights_only=True)
         if ckpt.get("format") != CHECKPOINT_FORMAT or ckpt.get("algo") != "dqn":
             raise ValueError(f"{path}: not a DQN checkpoint (format {ckpt.get('format')!r}, "
                              f"algo {ckpt.get('algo')!r})")
         cfg = DQNConfig(**{**ckpt["config"], "device": device})
         with torch.random.fork_rng(devices=[]):
-            agent = cls(ckpt["obs_dim"], ckpt["n_actions"], cfg)
+            agent = cls(ckpt["obs_dim"], ckpt["n_actions"], cfg, obs_shape=ckpt.get("obs_shape"))
         agent.q.load_state_dict(ckpt["q_state_dict"])
         agent.sync_target()
         agent.num_steps, agent.num_updates = int(ckpt["num_steps"]), int(ckpt["num_updates"])
