@@ -272,6 +272,35 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     - **Clip vs `dqn_dueling_gamma0999`:** expected to be close to neutral. If it is *worse*, the feature-set comparisons still stand (they are made against a clipped parent), but clipping is not carried forward.
     - **`_clip5_drop02` vs `_clip5`:** repeats W9's dropout comparison with the clip on.
   - **Multiple comparisons:** these are 8 comparisons on a fold set used many times. A supported feature set is not confirmed by this. To be *named* a confirmation candidate (written into the protocol before the cf3 run), its config's vote ensembles must also beat always-flat's fold mean (+2.5%) in at least 3 of the 4 seed sets.
+  - **Candidacy bar, as decided after pre-registration but before the results:** read strictly. A config is named a candidate only if its feature set is supported, its *own* comparison is *better*, and its vote ensembles clear the bar.
+- **Result (wf3, seeds 0–14, run at 2e04e0f; `results/w10_features.md`, `results/ensembles_wf3_w10.md`):** W10 is **supported by the pre-declared rule, via `time` only**, but **no config becomes a confirmation candidate**.
+
+  | Child vs parent | Kind | 1. Pairs won (lost); mean excess | 2. Vote sets higher (lower) | Gap (parent) | Trades (parent) | Verdict |
+  |---|---|---|---|---|---|---|
+  | clip5 vs gamma0999 | control | 21/45 (24); −2.7% vs −1.9% | 2/4 (2) | 7.86 (6.69) | 709 (603) | inconclusive |
+  | clip5_rv vs clip5 | returns_vol | 16/45 (29); −8.9% vs −2.7% | 0/4 (4) | 12.17 (7.86) | — | **worse** |
+  | clip5_tech vs clip5 | technical | 18/45 (27); −11.8% vs −2.7% | 0/4 (4) | 12.62 (7.86) | — | **worse** |
+  | clip5_time vs clip5 | time | 23/45 (22); −1.3% vs −2.7% | 1/4 (3) | 17.69 (7.86) | — | inconclusive |
+  | clip5_drop02 vs clip5 | control | 27/45 (18); +0.9% vs −2.7% | 1/4 (3) | 1.56 (7.86) | 86 (709) | inconclusive |
+  | clip5_drop02_rv vs clip5_drop02 | returns_vol | 23/45 (22); +2.0% vs +0.9% | 2/4 (2) | 5.81 (1.56) | 124 (86) | inconclusive |
+  | clip5_drop02_tech vs clip5_drop02 | technical | **29/45 (16); +7.6% vs +0.9%** | **3/4 (1)** | 3.99 (1.56) | 103 (86) | **better** |
+  | clip5_drop02_time vs clip5_drop02 | time | 23/45 (22); +2.8% vs +0.9% | 3/4 (1) | 7.22 (1.56) | 175 (86) | **better** |
+
+  - **Per feature set:**
+    - `returns_vol`: not supported (worse without dropout).
+    - `technical`: **not supported**. It is *better* with dropout but *worse* without, and the rule excludes any set that is worse in either comparison.
+    - `time`: **supported** (better with dropout, inconclusive without).
+  - **Candidacy bar** (vote fold-mean > always-flat's +2.5% in ≥ 3 of 4 sets):
+    - clip5_drop02_time: **2/4** (+2.0 / +22.6 / −4.1 / +7.9%), so not met. **No candidate.**
+    - clip5_drop02_tech: **3/4** (+16.0 / +0.5 / +10.7 / +8.7%), so met, but its feature set is not supported, so by the strict rule it is not a candidate either.
+  - **Without dropout, more features mean more memorisation (W8 again):** returns_vol and technical raise the train − val gap from 7.9 to 12.2 / 12.6 and lose clearly; time raises it to 17.7.
+  - **With dropout, features can help:** under dropout 0.2 the gap stays at 4–7 and every feature set is at least level with its parent.
+    - **clip5_drop02_tech is the strongest config in the project so far on wf3:** single-seed mean +7.6% (per fold −2.1 / +13.1 / +11.8%, above always-flat in all 3 folds: −9.1 / +12.4 / +4.3%), 103 trades, and vote ensembles at +16.0 / +0.5 / +10.7 / +8.7%.
+    - It is still a result selected among 8 comparisons on a heavily reused fold set.
+  - **Controls:**
+    - **Clip 5 is close to neutral** (inconclusive; it clips about 0.3% of train values).
+    - **Dropout under clip repeats W9:** a better single-seed mean, 8× fewer trades and a much smaller gap, but not better vote ensembles (1/4).
+  - **Leading candidate unchanged** under the pre-declared rules: Dueling + γ 0.999, vote ensemble. Whether to add clip5_drop02_tech as a candidate, despite the per-set rule, is an explicit decision to record here before the cf3 run if taken.
 
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
@@ -291,7 +320,7 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
 - **Candidates:** to be decided before the confirmation run.
   - **Current leading candidate (recorded after W7, at 372537a; not final):** Dueling + γ 0.999 (`configs/dqn_dueling_gamma0999.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
     - **Evidence on wf3:** vote ensembles get +5.0 / +11.1 / +9.2 / +6.0% fold-mean excess (s0-4 / s5-9 / s10-14 / s5-14), against always-flat +2.5%.
-    - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, and W9 (regularisation) was not supported, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
+    - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, W9 (regularisation) was not supported, and W10 (feature sets) named no candidate, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
   - At most **3**, each fully specified in advance: the config file, seeds, ensemble type (e.g. 10-seed mean-Q of final weights) and training steps. They are written into this file with a commit hash *before* the run.
   - Nothing is tuned after the cf3 results are seen.
 - **Decision rule, for each candidate on its pre-declared variant (final weights or ensemble):**
