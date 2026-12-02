@@ -127,7 +127,11 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     - 5-seed ensembles of seeds 0–4 and seeds 5–9 (disjoint);
     - a 10-seed ensemble of seeds 5–14;
     - each ensemble as **mean-Q** and as **majority vote** (ties broken by mean Q).
-  - **How it's judged:** ensemble vs mean of its members, the gap between the two disjoint 5-seed ensembles, and the 10-seed vs the 5-seed ensembles.
+  - **How it's judged** (fixed before the seeds 5–14 results exist), per mode and per fold plus the fold mean:
+    1. **Ensemble gain:** ensemble excess minus the mean of its own members. Supported if it is > 0 in most (fold, ensemble) cells.
+    2. **Disjoint 5-seed agreement:** the mean of the three disjoint 5-seed gaps |s0-4 − s5-9|, |s0-4 − s10-14| and |s5-9 − s10-14| is compared with the mean absolute pairwise difference between single seeds. Supported if it is clearly smaller, e.g. under half.
+    3. **10 seeds vs 5:** |s5-14 − s0-4|, which shares no seeds, is compared with the mean disjoint 5-vs-5 gap from (2). Supported if it is smaller in most folds.
+    4. **Mode:** mean-Q vs vote on fold-mean excess and on the number of positive folds.
 
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.

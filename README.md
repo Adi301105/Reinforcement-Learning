@@ -61,6 +61,19 @@ as mean ± std over folds × seeds and per fold, the number of (fold, seed) pair
 (`parent` from the summaries, override with `--parent-map child=parent`), trades, share short,
 the train − val Sharpe gap, the ensemble per fold and the market return per fold.
 
+**Seed ensembles (W7).** `src.ensemble_eval` takes `--seeds` (members, default 0–4; every one must be
+an ok run, otherwise that config is reported as an error instead of silently shrinking the ensemble),
+`--mode mean_q|vote` (argmax of the mean Q-values, default; or majority vote of the members' greedy
+actions, ties broken by mean Q, then lowest index) and `--weights final|best`. The original variant
+(mean-Q of seeds 0–4) still goes to `ensemble_<weights>/`; every other one goes to
+`ensemble_<weights>_<mode>_s<seeds>/`, e.g. `ensemble_final_vote_s0-4` or `ensemble_final_mean_q_s5-14`.
+`python -m src.ensemble_report --root runs/wf3 --configs dqn_baseline dqn_dueling_gamma0999 --out
+results/ensembles_wf3.md --csv results/ensembles_wf3.csv` compares, on final weights per fold and over
+folds, single seeds 0–14 with the ensembles of seeds 0–4, 5–9, 10–14 and 5–14 in both modes: each
+ensemble's gain over the mean of its own members, the gap between disjoint 5-seed ensembles next to the
+gap between two single seeds, and the decision-rule checks (positive in ≥ 2/3 folds, fold mean above
+always-flat).
+
 ## CPU vs MPS benchmark
 
 `python -m src.bench` (raw numbers in `results/benchmark.csv`; `--quick` runs a smoke test and writes the gitignored `results/benchmark_quick.csv` instead). Medians of 3 timed repeats after warm-up (except parallel scaling, see below); MPS timings end with `torch.mps.synchronize()`.

@@ -349,31 +349,31 @@ def test_ensemble_eval_on_synthetic_runs(long_loader, tmp_path):
     for seed in (0, 1):
         train.run(cfg, seed, out=root / "fold1", verbose=False)
     cdir = root / "fold1" / "tiny"
-    s = ensemble_eval.evaluate_config(cdir, "final", verbose=False)
+    s = ensemble_eval.evaluate_config(cdir, "final", verbose=False, seeds=(0, 1))
     assert s["members"] == [0, 1] and s["weights"] == "final" and (s["fold"], s["fold_set"]) == (1, "wft")
     assert (s["val_start"], s["val_end"]) == ("2026-05-11", "2026-05-21")
-    on_disk = json.loads((cdir / "ensemble_final" / "summary.json").read_text())
+    on_disk = json.loads((cdir / "ensemble_final_mean_q_s0-1" / "summary.json").read_text())
     assert on_disk["config_name"] == "tiny" and on_disk["val_excess_return"] == pytest.approx(s["val_excess_return"])
     # same result as a hand-built ensemble on the member's val env
     resolved = yaml.safe_load((cdir / "seed0" / "config.yaml").read_text())
     ens = EnsembleAgent.from_paths([cdir / f"seed{k}" / "model_final.pt" for k in (0, 1)])
     m = compute_metrics(run_episode(ens, make_env(resolved, "val")))
     assert m["excess_return"] == s["val_excess_return"] and m["n_trades"] == s["val_n_trades"]
-    hist = pd.read_pickle(cdir / "ensemble_final" / "val_history.pkl")
+    hist = pd.read_pickle(cdir / "ensemble_final_mean_q_s0-1" / "val_history.pkl")
     assert compute_metrics(hist)["sharpe"] == s["val_sharpe"]
     # members with different normalization -> refuse
     norm = json.loads((cdir / "seed1" / "normalizer.json").read_text())
     norm["std"]["feature_close"] *= 1.5
     (cdir / "seed1" / "normalizer.json").write_text(json.dumps(norm))
     with pytest.raises(ValueError, match="normaliz"):
-        ensemble_eval.evaluate_config(cdir, "final", verbose=False)
+        ensemble_eval.evaluate_config(cdir, "final", verbose=False, seeds=(0, 1))
     # members with a different data section -> refuse
     (cdir / "seed1" / "normalizer.json").write_text((cdir / "seed0" / "normalizer.json").read_text())
     c1 = yaml.safe_load((cdir / "seed1" / "config.yaml").read_text())
     c1["data"]["train_start"] = "2025-05-12"
     (cdir / "seed1" / "config.yaml").write_text(yaml.safe_dump(c1))
     with pytest.raises(ValueError, match=r"differs .*\['data'\]"):
-        ensemble_eval.evaluate_config(cdir, "final", verbose=False)
+        ensemble_eval.evaluate_config(cdir, "final", verbose=False, seeds=(0, 1))
 
 
 def test_ensemble_eval_refuses_members_of_different_configs(long_loader, tmp_path):
@@ -384,15 +384,15 @@ def test_ensemble_eval_refuses_members_of_different_configs(long_loader, tmp_pat
     c1 = yaml.safe_load((cdir / "seed1" / "config.yaml").read_text())
     assert c1["seed"] == 1 and c1["data"]["normalizer_path"].endswith("seed1/normalizer.json")
     # seed and normalizer_path differ already, and are allowed to
-    assert ensemble_eval.evaluate_config(cdir, "final", verbose=False)["members"] == [0, 1]
+    assert ensemble_eval.evaluate_config(cdir, "final", verbose=False, seeds=(0, 1))["members"] == [0, 1]
     c1["agent"]["lr"] = 3e-4
     (cdir / "seed1" / "config.yaml").write_text(yaml.safe_dump(c1, sort_keys=False))
     with pytest.raises(ValueError, match=r"differs .*\['agent'\]"):
-        ensemble_eval.evaluate_config(cdir, "final", verbose=False)
+        ensemble_eval.evaluate_config(cdir, "final", verbose=False, seeds=(0, 1))
     c1["agent"]["lr"], c1["name"] = cfg["agent"]["lr"], "other"
     (cdir / "seed1" / "config.yaml").write_text(yaml.safe_dump(c1, sort_keys=False))
     with pytest.raises(ValueError, match=r"differs .*\['name'\]"):
-        ensemble_eval.evaluate_config(cdir, "final", verbose=False)
+        ensemble_eval.evaluate_config(cdir, "final", verbose=False, seeds=(0, 1))
 
 
 # --- 6. walk-forward report on hand-made summaries -------------------------------------------
