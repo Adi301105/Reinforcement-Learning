@@ -28,6 +28,9 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - The best checkpoints are short (−1) on 66–89% of val steps.
   - On train they are short on 60–86% of steps, while the market fell 44%.
   - The val "edge" is largely a short position in a market that fell 4.3%, which may not be skill.
+- **Update with 5 seeds (nuance):** the short bias is real but not universal. The baseline's best checkpoints are short on 84% / 89% / 66% / **11%** / **33%** of val steps (seeds 0–4; mean 0.57 ± 0.34), and their share of short steps on *train* is almost identical (77% / 86% / 60% / 12% / 31%).
+  - A longer training history moves the bias the way W2 predicts at 2 years, but not at 4. With a 2-year history (train market **+11%**), the final weights are short on only 4–26% of val steps (mean 0.12). With a 4-year history (train market **+174%**) they are short again on 17–85% (mean 0.60).
+  - So the train-period drift explains part of the bias. Seed-specific policies explain the rest.
 - **Hypothesis:** the `log_return` reward pays for following the train-period drift. Rewarding the return *relative to the market* removes that incentive and forces the agent to time the market.
 - **Planned experiment (one change):** `env.reward: excess_log_return`, the excess log return vs. the market, from Ryan's `REWARDS` (#2).
 - **How it's judged:**
@@ -74,6 +77,53 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - the gap between train and val Sharpe, for both the best and final weights (`train.py` logs both);
   - val excess return and Sharpe;
   - the spread across seeds.
+
+## Results so far (val, 5 seeds, seed-paired vs parent)
+
+### Algorithm (parent `dqn_baseline`), run e66af09
+| Config | Final excess | Final Sharpe | Best excess | Best Sharpe | Train − val Sharpe gap (final) |
+|---|---|---|---|---|---|
+| dqn_baseline | +5.4 ± 7.9% | 0.16 ± 1.04 | +22.3 ± 3.3% | 2.32 ± 0.50 | 10.3 ± 1.5 |
+| dqn_double | −2.7 ± 13.2% (0/5 seeds better) | −1.11 ± 1.97 | +20.7 ± 5.6% | 2.53 ± 1.03 | 14.8 ± 2.5 |
+| **dqn_dueling** | **+12.1 ± 6.3% (5/5 better)** | **0.93 ± 0.72** | +25.3 ± 6.1% | 2.92 ± 0.53 | 9.6 ± 1.6 |
+
+- **W4 is not supported for Double DQN:** it is worse on final weights on every seed.
+- **Dueling becomes the new parent.**
+
+### W5 and hyperparameters (parent `dqn_dueling`), run b74faa1
+"Better" counts the seeds where final val excess return beats `dqn_dueling` on the same seed.
+
+| Config (one change) | Final excess | Δ vs parent (paired) | Better | Final Sharpe | Best excess | Train − val gap (final) | Final trades |
+|---|---|---|---|---|---|---|---|
+| dqn_dueling (parent) | +12.1 ± 6.3% | — | — | 0.93 ± 0.72 | +25.3 ± 6.1% | 9.6 ± 1.6 | 702 |
+| train_start 2 years earlier | −1.3 ± 7.3% | −13.4 ± 12.6 | 1/5 | −0.81 ± 1.37 | +28.0 ± 19.5% | 4.8 ± 1.1 | 701 |
+| train_start 4 years earlier¹ | −5.3 ± 19.1% | −17.4 ± 21.9 | 1/5 | −1.27 ± 2.79 | +16.1 ± 8.4% | 2.3 ± 3.2 | 648 |
+| max_episode_duration 168 | −9.3 ± 14.7% | −21.3 ± 17.5 | 0/5 | −1.76 ± 2.14 | +27.5 ± 22.8% | 9.2 ± 3.1 | 780 |
+| max_episode_duration 720 | −12.4 ± 10.2% | −24.5 ± 14.2 | 0/5 | −2.31 ± 1.42 | +22.1 ± 11.9% | 11.6 ± 2.0 | 746 |
+| total_steps 100k | +6.6 ± 13.3% | −5.4 ± 13.0 | 2/5 | 0.27 ± 1.91 | +20.3 ± 9.5% | 1.4 ± 2.3 | 817 |
+| positions [0, 1] | +5.4 ± 4.1% | −6.7 ± 4.2 | 1/5 | 0.42 ± 1.11 | +13.5 ± 6.7% | 7.5 ± 1.8 | 514 |
+| positions [−1, 0, 1] | +2.1 ± 8.1% | −9.9 ± 6.6 | 0/5 | −0.53 ± 1.69 | +21.8 ± 6.3% | 14.1 ± 1.7 | 659 |
+| γ 0.9 | +1.3 ± 25.4% | −10.8 ± 23.7 | 2/5 | −0.24 ± 3.18 | **+33.7 ± 5.9%** | 11.1 ± 2.3 | 727 |
+| γ 0.95 | −6.2 ± 9.5% | −18.2 ± 7.4 | 0/5 | −1.32 ± 1.17 | +24.5 ± 10.0% | 11.4 ± 2.0 | 744 |
+| γ 0.999 | +7.9 ± 19.3% | −4.2 ± 20.6 | 3/5 | 0.34 ± 2.19 | +30.0 ± 10.2% | 7.4 ± 3.4 | 717 |
+| lr 3e-5 | +4.4 ± 8.6% | −7.7 ± 11.7 | 2/5 | −0.03 ± 1.14 | +26.4 ± 9.5% | 7.6 ± 2.8 | 855 |
+| lr 3e-4 | −15.3 ± 13.6% | −27.3 ± 11.7 | 0/5 | −2.98 ± 2.45 | +20.4 ± 5.3% | 18.0 ± 4.7 | 640 |
+| lr 1e-3 | +8.3 ± 6.0% | −3.8 ± 11.9 | 2/5 | 0.67 ± 0.92 | +19.3 ± 15.6% | 4.5 ± 3.3 | **36** |
+
+¹ The 4-year history includes one filled hour (2023-03-24 13:00 UTC, a Binance outage), noted in each run's summary.
+
+**Reading:**
+- **No single change beats `dqn_dueling` on final weights.** The closest, lr 1e-3, γ 0.999 and 100k steps, are within noise of it.
+- **W5 memorisation goes down but val does not improve.** Less training on the same path (100k steps), more history (2 or 4 years) and lr 1e-3 cut the train − val Sharpe gap from 9.6 to 1.4–4.8, but none of them improves val. Lower memorisation alone is not enough.
+- **Random sub-episodes (168 h or 720 h) clearly hurt** (0/5 better).
+- **lr 3e-4 and γ 0.95 clearly hurt** (0/5 better).
+- **lr 1e-3 learns a low-turnover policy** of 15–57 trades over 1,464 h (vs about 700). That is relevant to W3 and worth keeping in mind for the trade-penalty reward.
+- **Long or flat only ([0, 1]) gives the most stable result** (±4.1%), but only around always-flat (+4.3%).
+- **γ 0.9 has the best best-checkpoint** (+33.7%) but the noisiest final weights (W1).
+
+**Caveats:**
+- These are 13 comparisons on one 2-month val window with 5 seeds, so differences of about ±10 points are within noise.
+- The longer-history runs see their train data fewer times in the same 300k steps: 18.7 passes for 2 years and 8.9 for 4 years, against 41 for 1 year. `total_steps` was deliberately left unchanged. They may be under-trained rather than worse.
 
 ## Rules for every experiment
 - **Parent and change:** each experiment changes **one thing** relative to its parent, which is `dqn_baseline` unless stated. The config's `parent` and `change` fields record this.
