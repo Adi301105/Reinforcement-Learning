@@ -58,8 +58,25 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
 - **Follow-ups (Must-have, one change each):** a Dueling head, and the small γ / lr sweep.
 - **Not addressed here:** the train/val gap (memorisation) is also a target for the feature-set experiments in #2.
 
+### W5. Overfitting / memorisation of the train path
+- **Evidence:**
+  - **Train vs val:** greedy runs of the baseline's checkpoints on the train period reach a train Sharpe of 7–12, with train portfolio returns of +1,400% to +32,800% and 1,634–4,621 trades over 7,296 h. On val, the same weights have a Sharpe of about 0–2.9 (best checkpoints 2.3–2.9, final weights −0.5 to 1.0).
+  - **Different markets:** the train market fell **−44.0%** (7 of 11 months down), while val fell only −4.3%.
+  - **Conclusion:** the agent learns the specific path of one falling year (one 7,296-step episode, repeated about 41 times over 300k steps). It does not learn a rule that transfers.
+- **Hypothesis:** more varied training data, less capacity or regularisation, and less training on the same path shrink the gap between train and val Sharpe and improve val.
+- **Planned experiments (each changes one thing vs `dqn_baseline`):**
+  1. **Longer training history** (Must-have): e.g. `data.train_start` 2 years earlier, so training covers rising as well as falling markets.
+  2. **Random sub-episodes:** `env.max_episode_duration` (e.g. 720 h = 30 days), so episodes start at random points instead of replaying the same full path.
+  3. **Smaller network / dropout / weight decay:** e.g. `hidden: [64, 64]`. Dropout and weight decay need small agent options first.
+  4. **Fewer `total_steps`:** e.g. 100k instead of 300k, so the agent goes through the train path fewer times.
+  5. **Positions `[0, 1]`:** long or flat only. This removes the short side and leverage the agent can overfit with, and it also tests whether W2's short bias is needed for any val edge.
+- **How it's judged:**
+  - the gap between train and val Sharpe, for both the best and final weights (`train.py` logs both);
+  - val excess return and Sharpe;
+  - the spread across seeds.
+
 ## Rules for every experiment
 - **Parent and change:** each experiment changes **one thing** relative to its parent, which is `dqn_baseline` unless stated. The config's `parent` and `change` fields record this.
-- **Seeds:** seeds 0, 1 and 2 (≥ 3), reported as mean ± std, for both the best and the final weights.
+- **Seeds:** seeds 0, 1, 2, 3 and 4. Every config uses the same 5 seeds, including the baseline, which was rerun on 5 seeds. Results are reported as mean ± std, for both the best and the final weights.
 - **Selection:** checkpoints are selected on val only. The eval period (2026-08-17 → 2026-09-17) is run once, at the very end, for the final agent.
 - **Failed experiments:** they stay in `results/experiments.csv` and go into the presentation.
