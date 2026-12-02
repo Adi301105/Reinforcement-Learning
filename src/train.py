@@ -50,7 +50,9 @@ Status: "ok"; "diverged" (training stopped, summary still written; final_val_* n
 so the process exits non-zero). No checkpoint selected (every val score non-finite) -> "failed"
 with the note "no valid checkpoint selected" (summary still written, CLI exits 1, no model.pt /
 val_history.pkl); a run that diverged before its first eval stays "diverged" with that note added.
-git_dirty counts modified tracked files and untracked, non-ignored files.
+Train data with filled known gaps (src.splits.KNOWN_GAPS): "filled known gap(s): <ISO hours>" is
+appended to notes.
+git_dirty counts modified tracked files and untracked, non-ignored files, outside runs/.
 
 Overwrite policy: an existing run directory whose summary.json says "ok" or "diverged" is a
 completed run and is never touched unless --overwrite. Any other existing run directory
@@ -307,6 +309,7 @@ def run(cfg: dict, seed: int, out="runs", overwrite: bool = False, verbose: bool
         if resolved["data"].get("normalize", False):
             stats = get_splits(resolved)["train"].attrs["norm_stats"]
             save_norm_stats(stats, run_dir / "normalizer.json")
+        filled_hours = get_splits(resolved)["train"].attrs.get("filled_hours", [])
 
         agent = DQNAgent(train_env.observation_space.shape[0], train_env.action_space.n,
                          DQNConfig.from_cfg(resolved, seed=seed))
@@ -364,6 +367,9 @@ def run(cfg: dict, seed: int, out="runs", overwrite: bool = False, verbose: bool
             train_last_return=logs["episodes"][-1]["episode_return"] if logs["episodes"] else None,
             n_evals=len(logs["evals"]), n_episodes=len(logs["episodes"]), status=status, notes=notes,
             wall_time_s=time.perf_counter() - t0)
+        if filled_hours:
+            note = "filled known gap(s): " + ", ".join(filled_hours)
+            summary["notes"] = f"{summary['notes']}; {note}" if summary["notes"] else note
     except Exception as exc:
         summary.update(status="failed", notes=f"{type(exc).__name__}: {exc}", wall_time_s=time.perf_counter() - t0)
         write_json(summary, run_dir / "summary.json")

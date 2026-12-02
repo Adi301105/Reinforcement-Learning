@@ -41,13 +41,16 @@ def summary_template(**known) -> dict:
     return out
 
 
-def git_info() -> tuple[str | None, bool | None]:
-    """(HEAD commit, dirty?) of the repo; dirty counts modified tracked and untracked,
-    non-ignored files. (None, None) if git is unavailable."""
+def git_info(root: Path | None = None) -> tuple[str | None, bool | None]:
+    """(HEAD commit, dirty?) of the repo at `root` (default: this repo); dirty counts modified
+    tracked and untracked, non-ignored files OUTSIDE runs/ (run outputs, some of them tracked,
+    are rewritten while a sweep is running and must not mark every run dirty).
+    (None, None) if git is unavailable."""
+    root = ROOT if root is None else Path(root)
     try:
-        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True,
                                 text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", ".", ":(exclude)runs"], cwd=root,
                                capture_output=True, text=True, check=True).stdout.strip() != ""
         return commit, dirty
     except (OSError, subprocess.CalledProcessError):

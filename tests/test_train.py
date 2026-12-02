@@ -385,3 +385,57 @@ def test_summary_keys_shared_with_sweep(loader, tmp_path):
     crashed = json.loads((tmp_path / "crashed" / "summary.json").read_text())
     assert set(crashed) == set(on_disk)
     assert crashed["total_steps_planned"] == on_disk["total_steps_planned"] == TOTAL_STEPS
+
+
+# --- git_info: run outputs under runs/ never make a run dirty --------------------------------
+
+def test_git_info_ignores_runs_dir(tmp_path):
+    import subprocess
+
+    from src.run_summary import git_info
+
+    def git(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, timeout=30)
+
+    git("init", "-q")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "a.py").write_text("x = 1\n")
+    (tmp_path / "runs" / "r" / "seed0").mkdir(parents=True)
+    (tmp_path / "runs" / "r" / "seed0" / "summary.json").write_text("{}\n")
+    git("add", "-A")
+    git("commit", "-q", "-m", "init")
+    commit, dirty = git_info(tmp_path)
+    assert len(commit) == 40 and dirty is False
+
+    (tmp_path / "runs" / "r" / "seed0" / "summary.json").write_text('{"status": "ok"}\n')  # modified tracked
+    (tmp_path / "runs" / "x").write_text("new\n")                                            # untracked
+    assert git_info(tmp_path)[1] is False
+
+    (tmp_path / "src" / "b.py").write_text("y = 2\n")  # untracked, non-ignored source file
+    assert git_info(tmp_path)[1] is True
+    (tmp_path / "src" / "b.py").unlink()
+    assert git_info(tmp_path)[1] is False
+    (tmp_path / "src" / "a.py").write_text("x = 2\n")  # modified tracked source file
+    assert git_info(tmp_path)[1] is True
+
+
+def test_filled_known_gap_noted_in_summary(tmp_path, monkeypatch):
+    gap = pd.Timestamp("2026-05-10 13:00", tz="UTC")  # inside the tiny config's train split
+    splits._build_splits.cache_clear()
+    monkeypatch.setattr(splits, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(splits, "KNOWN_GAPS", frozenset({gap}))
+    full = synthetic_ohlcv()
+    monkeypatch.setattr(splits, "_download",
+                        lambda s, e: full.loc[(full.index >= s) & (full.index < e)].drop(index=[gap]))
+    try:
+        s = do_run(tmp_path, cfg=train_cfg(total_steps=200, eval_every=200))
+    finally:
+        splits._build_splits.cache_clear()
+    assert s["status"] == "ok" and s["notes"] == f"filled known gap(s): {gap.isoformat()}"
+
+
+def test_no_filled_gap_note_without_gaps(loader, tmp_path):
+    s = do_run(tmp_path, cfg=train_cfg(total_steps=200, eval_every=200))
+    assert s["status"] == "ok" and s["notes"] == ""

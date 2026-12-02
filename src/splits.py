@@ -29,6 +29,13 @@ EVAL_END = pd.Timestamp("2026-09-17", tz="UTC")
 WARMUP = pd.Timedelta(days=7)
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
+# Hours that Binance does not serve (exchange outage) and that may be filled with ONE flat candle
+# each (open = high = low = close = previous close, volume = 0). Any other missing hour still makes
+# validate_hourly raise. A known gap may only ever touch TRAINING data (checked in _build_splits).
+KNOWN_GAPS = frozenset({
+    pd.Timestamp("2023-03-24 13:00", tz="UTC"),  # Binance spot outage, 2023-03-24 (no 13:00 candle)
+})
+
 DEFAULT_FEATURES = ["feature_close", "feature_open", "feature_high", "feature_low", "feature_volume"]
 
 
@@ -88,17 +95,67 @@ def _download(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
     return df
 
 
+def _fill_known_gaps(df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+    """Insert one flat candle per missing hour in [start, end) that is in KNOWN_GAPS.
+
+    Flat candle: open = high = low = close = the previous candle's close, volume = 0,
+    date_close = date_open + 1 h - 1 ms (Binance convention). Missing hours NOT in KNOWN_GAPS are
+    left missing, so validate_hourly raises exactly as before. The filled hours are recorded in
+    df.attrs["filled_hours"] (ISO strings, possibly empty).
+    """
+    expected = pd.date_range(start, end, freq="h", inclusive="left")
+    missing = expected.difference(df.index)
+    to_fill = sorted(t for t in missing if t in KNOWN_GAPS)
+    if any(t >= EVAL_START for t in to_fill):
+        raise ValueError(f"known gap(s) {to_fill} reach the eval period (>= {EVAL_START}); never filled")
+    if len(missing) > len(to_fill):  # unknown gaps: no filling at all, validate_hourly raises
+        df.attrs["filled_hours"] = []
+        return df
+    filled = df
+    for t in to_fill:
+        prev = filled.loc[filled.index < t]
+        if prev.empty:
+            raise ValueError(f"known gap {t} has no previous candle to copy the close from")
+        close = float(prev["close"].iloc[-1])
+        row = pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 0.0},
+                           index=pd.DatetimeIndex([t], name=df.index.name))
+        if "date_close" in df.columns:
+            row["date_close"] = t + pd.Timedelta(hours=1) - pd.Timedelta(milliseconds=1)
+        filled = pd.concat([filled, row[df.columns]]).sort_index()
+        print(f"filled known gap {t.isoformat()} with a flat candle (close {close}, volume 0)")
+    filled.attrs["filled_hours"] = [t.isoformat() for t in to_fill]
+    return filled
+
+
+def _recorded_filled_hours(df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> list[str]:
+    """filled_hours of a cached frame: from attrs if present, else the flat zero-volume KNOWN_GAPS rows."""
+    if "filled_hours" in df.attrs:
+        return list(df.attrs["filled_hours"])
+    out = []
+    for t in sorted(KNOWN_GAPS):
+        if start <= t < end and t in df.index:
+            r = df.loc[t]
+            if r["volume"] == 0 and r["open"] == r["high"] == r["low"] == r["close"]:
+                out.append(t.isoformat())
+    return out
+
+
 def _load_raw(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
     """Validated hourly OHLCV for [start, end), cached as data/binance-BTCUSDT-1h-<start>-<end>.pkl.
 
-    Module-level so tests can monkeypatch it (offline).
+    Allow-listed missing hours (KNOWN_GAPS) are filled before validation (_fill_known_gaps) and the
+    filled frame is cached; df.attrs["filled_hours"] lists them. Module-level so tests can
+    monkeypatch it (offline).
     """
     path = DATA_DIR / f"binance-BTCUSDT-1h-{start:%Y%m%d%H}-{end:%Y%m%d%H}.pkl"
     if path.exists():
         df = pd.read_pickle(path)
         validate_hourly(df, start, end, "Cached data")
+        df.attrs["filled_hours"] = _recorded_filled_hours(df, start, end)
+        for t in df.attrs["filled_hours"]:
+            print(f"filled known gap {t} (from cache)")
         return df
-    df = _download(start, end)
+    df = _fill_known_gaps(_download(start, end), start, end)
     validate_hourly(df, start, end, "Downloaded data")
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     df.to_pickle(path)
@@ -146,6 +203,10 @@ def _build_splits(data_key: str, include_eval: bool) -> dict[str, pd.DataFrame]:
     load_start, load_end = train_start - WARMUP, (EVAL_END if include_eval else val_end)
 
     raw = _load_raw(load_start, load_end)
+    filled = [pd.Timestamp(t) for t in raw.attrs.get("filled_hours", [])]
+    if any(t >= val_start for t in filled):
+        raise ValueError(f"filled known gap(s) {[t.isoformat() for t in filled]} are not all before "
+                         f"val_start {val_start}: a filled candle may only touch training data")
     raw = raw.loc[(raw.index >= load_start) & (raw.index < load_end)]
     df = _default_features(raw)
 
@@ -153,7 +214,10 @@ def _build_splits(data_key: str, include_eval: bool) -> dict[str, pd.DataFrame]:
     for name, (start, end) in ranges.items():
         part = df.loc[(df.index >= start) & (df.index < end)].copy()
         validate_hourly(part, start, end, name)
+        part.attrs.pop("filled_hours", None)
         splits[name] = part
+    # every filled hour is before val_start: train data or its warm-up (which feeds train features)
+    splits["train"].attrs["filled_hours"] = [t.isoformat() for t in filled]
     assert splits["train"].index.max() < splits["val"].index.min(), "train/val overlap"
     assert splits["train"].index.max() < EVAL_START and splits["val"].index.max() < EVAL_START, \
         "train/val data reaches the eval period"

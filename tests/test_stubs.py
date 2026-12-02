@@ -440,3 +440,96 @@ def test_max_episode_duration_only_for_train(loader, tmp_path):
     eval_env = envs.make_env(cfg, "eval")
     assert eval_env.unwrapped.max_episode_duration == "max"
     assert episode_length_and_start(eval_env, 0) == (len(eval_env.unwrapped.df), 0)
+
+
+# --- known gaps (Binance outages): one flat candle per allow-listed missing hour ---------------
+
+GAP = ts("2026-05-10 13:00")  # inside small_cfg()'s train split
+
+
+@pytest.fixture
+def downloader(monkeypatch, tmp_path):
+    """Real _load_raw over a fake _download (synthetic data with chosen hours removed), cache in tmp."""
+    splits._build_splits.cache_clear()
+    monkeypatch.setattr(splits, "DATA_DIR", tmp_path / "data")
+    state = {"drop": [], "calls": 0}
+
+    def fake_download(start, end):
+        state["calls"] += 1
+        df = synthetic_ohlcv()
+        df = df.loc[(df.index >= start) & (df.index < end)]
+        return df.drop(index=[t for t in state["drop"] if t in df.index])
+
+    monkeypatch.setattr(splits, "_download", fake_download)
+    yield state
+    splits._build_splits.cache_clear()
+
+
+def test_known_gap_filled_with_flat_candle_and_recorded(downloader, monkeypatch, capsys):
+    monkeypatch.setattr(splits, "KNOWN_GAPS", frozenset({GAP}))
+    downloader["drop"] = [GAP]
+    raw = splits._load_raw(ts("2026-04-24"), ts("2026-05-31"))
+    prev_close = synthetic_ohlcv().loc[GAP - pd.Timedelta(hours=1), "close"]
+    row = raw.loc[GAP]
+    assert row["open"] == row["high"] == row["low"] == row["close"] == prev_close and row["volume"] == 0
+    assert row["date_close"] == GAP + pd.Timedelta(hours=1) - pd.Timedelta(milliseconds=1)
+    assert raw.attrs["filled_hours"] == [GAP.isoformat()]
+    assert f"filled known gap {GAP.isoformat()}" in capsys.readouterr().out
+    others = raw.drop(index=GAP)  # every other candle untouched
+    ref = synthetic_ohlcv()
+    pd.testing.assert_frame_equal(others, ref.loc[others.index], check_freq=False)
+
+    # cached with the record; a second load does not download again
+    again = splits._load_raw(ts("2026-04-24"), ts("2026-05-31"))
+    assert downloader["calls"] == 1 and again.attrs["filled_hours"] == [GAP.isoformat()]
+    pd.testing.assert_frame_equal(again, raw)
+    # cache without attrs (e.g. older pandas): recomputed from the flat zero-volume allow-listed row
+    path = next((splits.DATA_DIR).glob("*.pkl"))
+    stripped = pd.read_pickle(path)
+    stripped.attrs = {}
+    stripped.to_pickle(path)
+    assert splits._load_raw(ts("2026-04-24"), ts("2026-05-31")).attrs["filled_hours"] == [GAP.isoformat()]
+
+    s = splits.get_splits(small_cfg())  # recorded on the train split only
+    assert s["train"].attrs["filled_hours"] == [GAP.isoformat()]
+    assert "filled_hours" not in s["val"].attrs
+
+
+def test_unknown_missing_hour_still_raises(downloader, monkeypatch):
+    monkeypatch.setattr(splits, "KNOWN_GAPS", frozenset({GAP}))
+    other = GAP + pd.Timedelta(hours=5)
+    downloader["drop"] = [other]
+    with pytest.raises(ValueError, match="missing=1"):
+        splits._load_raw(ts("2026-04-24"), ts("2026-05-31"))
+    downloader["drop"] = [GAP, other]  # an unknown gap disables filling altogether
+    with pytest.raises(ValueError, match="missing=2"):
+        splits._load_raw(ts("2026-04-24"), ts("2026-05-31"))
+    assert not list((splits.DATA_DIR).glob("*.pkl"))  # nothing cached
+
+
+def test_known_gap_in_val_or_eval_raises(downloader, monkeypatch):
+    in_val = ts("2026-05-25 13:00")  # small_cfg val: 2026-05-21 -> 2026-05-31
+    monkeypatch.setattr(splits, "KNOWN_GAPS", frozenset({in_val}))
+    downloader["drop"] = [in_val]
+    with pytest.raises(ValueError, match="only touch training data"):
+        splits.get_splits(small_cfg())
+    in_eval = EVAL_START + pd.Timedelta(hours=3)
+    monkeypatch.setattr(splits, "KNOWN_GAPS", frozenset({in_eval}))
+    downloader["drop"] = [in_eval]
+    with pytest.raises(ValueError, match="eval period"):
+        splits._load_raw(ts("2026-08-10"), EVAL_END)
+
+
+def test_no_gap_means_no_filled_hours(downloader):
+    raw = splits._load_raw(ts("2026-04-24"), ts("2026-05-31"))
+    assert raw.attrs["filled_hours"] == []
+    pd.testing.assert_frame_equal(raw, synthetic_ohlcv().loc[raw.index], check_freq=False)
+    assert splits.get_splits(small_cfg())["train"].attrs["filled_hours"] == []
+
+
+@pytest.mark.parametrize("name", ["dqn_dueling", "dqn_dueling_train2y"])
+def test_real_1y_2y_ranges_have_no_known_gap(name):
+    cfg = yaml.safe_load((ROOT / "configs" / f"{name}.yaml").read_text())
+    start = pd.Timestamp(str(cfg["data"]["train_start"]), tz="UTC") - splits.WARMUP
+    end = pd.Timestamp(str(cfg["data"]["val_end"]), tz="UTC")
+    assert not [t for t in splits.KNOWN_GAPS if start <= t < end]
