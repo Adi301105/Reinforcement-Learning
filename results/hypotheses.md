@@ -331,6 +331,20 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - **W11 overall** is supported if at least one reward is supported.
   - **Candidacy bar (the same as W10, strict):** a child is named a confirmation candidate only if it is *better* and its vote ensembles beat always-flat's fold mean (+2.5%) in at least 3 of the 4 seed sets.
   - **Multiple comparisons:** 3 comparisons on a reused fold set. A candidate is still only a candidate, and is confirmed or not by the cf3 protocol.
+- **Result (wf3, seeds 0–14, run at b50cedd; `results/w11_rewards.md`, `results/ensembles_wf3_w11.md`): W11 is not supported.** All three rewards are *inconclusive* against the plain log return, and none is a candidate.
+
+  | Reward | 1. Pairs won (lost); mean excess (parent −1.9%) | 2. Vote sets higher (lower) | Vote s0-4 / s5-9 / s10-14 / s5-14 (parent +5.0 / +11.1 / +9.2 / +6.0%) | Short share (46.2%) | Trades (603) | Max DD (22.3%) | Verdict |
+  |---|---|---|---|---|---|---|---|
+  | excess log return | 23/45 (22); −5.6% | 0/4 (4) | −7.2 / +5.3 / −4.8 / −2.8% | 40.3% | 757 | 23.6% | inconclusive |
+  | trade penalty 5e-4 | 20/45 (25); −5.3% | 2/4 (2) | +14.2 / +0.2 / −8.9 / +13.3% | 38.5% | 544 | 23.6% | inconclusive |
+  | drawdown penalty 1.0 | 21/45 (24); −1.5% | 0/4 (4) | +1.2 / +2.9 / −6.6 / −0.0% | **26.2%** | 673 | **18.0%** | inconclusive |
+
+  - **None of the rewards changes the outcome.** All three move the behaviour they aim at only a little, or in the wrong direction:
+    - **Excess reward:** cuts the short share only a little (46 → 40%), *raises* trading (603 → 757), and loses all 4 vote sets.
+    - **Trade penalty:** at 5 × the fee, reduces trades by only 10% (603 → 544). It is far weaker than dropout's 8× (W9/W10).
+    - **Drawdown penalty:** has the clearest behavioural effect. The short share drops from 46% to 26%, max drawdown falls from 22.3% to 18.0%, and the seed spread is smaller (± 11–12 vs ± 13–23 per fold). But its excess return is not higher, and its vote ensembles lose 4/4.
+  - **Train − val gap:** unchanged or slightly higher (7.1 / 7.1 / 8.2 vs 6.7). The reward does not address memorisation.
+  - **Leading candidates unchanged.** The constants were Ryan's fixed values and were not tuned. A larger trade penalty would be a new, separately declared change.
 
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
@@ -350,7 +364,7 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
 - **Candidates:** to be decided before the confirmation run.
   - **Current leading candidate (recorded after W7, at 372537a; not final):** Dueling + γ 0.999 (`configs/dqn_dueling_gamma0999.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
     - **Evidence on wf3:** vote ensembles get +5.0 / +11.1 / +9.2 / +6.0% fold-mean excess (s0-4 / s5-9 / s10-14 / s5-14), against always-flat +2.5%.
-    - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, W9 (regularisation) was not supported, and W10 (feature sets) named no candidate, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
+    - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, W9 (regularisation) was not supported, W10 (feature sets) named no candidate, and W11 (rewards) was not supported, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
   - **Explicitly declared extra candidate (recorded after W10, before any W11 run; not final):** Dueling + γ 0.999 + clip 5 + dropout 0.2 + `technical` features (`configs/dqn_dueling_gamma0999_clip5_drop02_tech.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
     - **Why it is declared:** it has the best single-seed and vote results on wf3 so far.
       - Single seeds: +7.6% mean final excess, above always-flat in all 3 folds (−2.1 / +13.1 / +11.8% vs −9.1 / +12.4 / +4.3%).

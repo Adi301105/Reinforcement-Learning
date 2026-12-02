@@ -1,0 +1,1145 @@
+config_name,fold,variant,seeds,mode,metric,stat,value
+market,1,market,,,val_market_return,value,0.09111756146023975
+always_flat,1,always_flat,,,val_excess_return,value,-0.09111756146023975
+market,2,market,,,val_market_return,value,-0.12369033923286121
+always_flat,2,always_flat,,,val_excess_return,value,0.12369033923286121
+market,3,market,,,val_market_return,value,-0.0426179604261796
+always_flat,3,always_flat,,,val_excess_return,value,0.0426179604261796
+market,mean,market,,,val_market_return,mean_over_folds,-0.025063579399600355
+always_flat,mean,always_flat,,,val_excess_return,mean_over_folds,0.025063579399600355
+dqn_dueling_gamma0999,1,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999,1,single,0-14,,val_excess_return,mean,-0.09227111518511473
+dqn_dueling_gamma0999,1,single,0-14,,val_excess_return,std,0.17199250393667687
+dqn_dueling_gamma0999,1,single,0-14,,val_excess_return,min,-0.38407841973807477
+dqn_dueling_gamma0999,1,single,0-14,,val_excess_return,max,0.27991028308073407
+dqn_dueling_gamma0999,1,single,0-14,,val_sharpe,mean,-0.04068326047307811
+dqn_dueling_gamma0999,1,single,0-14,,val_sharpe,std,1.7462048281933156
+dqn_dueling_gamma0999,1,single,0-14,,val_sharpe,min,-3.1675898790399253
+dqn_dueling_gamma0999,1,single,0-14,,val_sharpe,max,3.273094868972702
+dqn_dueling_gamma0999,1,single,0-14,,val_n_trades,mean,688.5333333333333
+dqn_dueling_gamma0999,1,single,0-14,,val_n_trades,std,186.18035290954793
+dqn_dueling_gamma0999,1,single,0-14,,val_n_trades,min,364.0
+dqn_dueling_gamma0999,1,single,0-14,,val_n_trades,max,1037.0
+dqn_dueling_gamma0999,1,single,0-4,,val_excess_return,mean,-0.04128485620493481
+dqn_dueling_gamma0999,1,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,1,single,5-9,,val_excess_return,mean,-0.1311643601510954
+dqn_dueling_gamma0999,1,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,1,single,10-14,,val_excess_return,mean,-0.10436412919931404
+dqn_dueling_gamma0999,1,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,1,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.19747590925355143
+dqn_dueling_gamma0999,1,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.0898795039461606
+dqn_dueling_gamma0999,2,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999,2,single,0-14,,val_excess_return,mean,0.06601952243539214
+dqn_dueling_gamma0999,2,single,0-14,,val_excess_return,std,0.2259441202619121
+dqn_dueling_gamma0999,2,single,0-14,,val_excess_return,min,-0.22841904160358173
+dqn_dueling_gamma0999,2,single,0-14,,val_excess_return,max,0.48030842272005847
+dqn_dueling_gamma0999,2,single,0-14,,val_sharpe,mean,-0.9270369945289321
+dqn_dueling_gamma0999,2,single,0-14,,val_sharpe,std,2.8963758598964406
+dqn_dueling_gamma0999,2,single,0-14,,val_sharpe,min,-5.3865744698108715
+dqn_dueling_gamma0999,2,single,0-14,,val_sharpe,max,3.9101580053317324
+dqn_dueling_gamma0999,2,single,0-14,,val_n_trades,mean,607.6666666666666
+dqn_dueling_gamma0999,2,single,0-14,,val_n_trades,std,221.42514590284287
+dqn_dueling_gamma0999,2,single,0-14,,val_n_trades,min,281.0
+dqn_dueling_gamma0999,2,single,0-14,,val_n_trades,max,1044.0
+dqn_dueling_gamma0999,2,single,0-4,,val_excess_return,mean,0.07243637841207977
+dqn_dueling_gamma0999,2,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,2,single,5-9,,val_excess_return,mean,0.09868775038433557
+dqn_dueling_gamma0999,2,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,2,single,10-14,,val_excess_return,mean,0.02693443850976107
+dqn_dueling_gamma0999,2,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,2,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.2626349203814248
+dqn_dueling_gamma0999,2,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.0262513719722558
+dqn_dueling_gamma0999,3,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999,3,single,0-14,,val_excess_return,mean,-0.032023987418735564
+dqn_dueling_gamma0999,3,single,0-14,,val_excess_return,std,0.13167542239677701
+dqn_dueling_gamma0999,3,single,0-14,,val_excess_return,min,-0.283689491582104
+dqn_dueling_gamma0999,3,single,0-14,,val_excess_return,max,0.19115214229018251
+dqn_dueling_gamma0999,3,single,0-14,,val_sharpe,mean,-1.1560668817805142
+dqn_dueling_gamma0999,3,single,0-14,,val_sharpe,std,2.070068758541191
+dqn_dueling_gamma0999,3,single,0-14,,val_sharpe,min,-5.307852849314502
+dqn_dueling_gamma0999,3,single,0-14,,val_sharpe,max,2.1092832861097586
+dqn_dueling_gamma0999,3,single,0-14,,val_n_trades,mean,512.4
+dqn_dueling_gamma0999,3,single,0-14,,val_n_trades,std,261.43909424567704
+dqn_dueling_gamma0999,3,single,0-14,,val_n_trades,min,123.0
+dqn_dueling_gamma0999,3,single,0-14,,val_n_trades,max,974.0
+dqn_dueling_gamma0999,3,single,0-4,,val_excess_return,mean,0.0296261992417739
+dqn_dueling_gamma0999,3,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,3,single,5-9,,val_excess_return,mean,-0.08695946124829379
+dqn_dueling_gamma0999,3,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,3,single,10-14,,val_excess_return,mean,-0.0387387002496868
+dqn_dueling_gamma0999,3,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,3,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.15340957123439222
+dqn_dueling_gamma0999,3,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.11658566049006769
+dqn_dueling_gamma0999,mean,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999,mean,single,0-14,,val_excess_return,mean,-0.01942519338948606
+dqn_dueling_gamma0999,mean,single,0-14,,val_excess_return,std,0.08864840461601142
+dqn_dueling_gamma0999,mean,single,0-14,,val_excess_return,min,-0.17635694569260993
+dqn_dueling_gamma0999,mean,single,0-14,,val_excess_return,max,0.14417004755465732
+dqn_dueling_gamma0999,mean,single,0-14,,val_sharpe,mean,-0.7079290455941748
+dqn_dueling_gamma0999,mean,single,0-14,,val_sharpe,std,1.1416583611958733
+dqn_dueling_gamma0999,mean,single,0-14,,val_sharpe,min,-2.2923720402775696
+dqn_dueling_gamma0999,mean,single,0-14,,val_sharpe,max,1.517723737830944
+dqn_dueling_gamma0999,mean,single,0-14,,val_n_trades,mean,602.8666666666667
+dqn_dueling_gamma0999,mean,single,0-14,,val_n_trades,std,103.2101262412277
+dqn_dueling_gamma0999,mean,single,0-14,,val_n_trades,min,441.0
+dqn_dueling_gamma0999,mean,single,0-14,,val_n_trades,max,794.3333333333334
+dqn_dueling_gamma0999,mean,single,0-4,,val_excess_return,mean,0.02025924048297295
+dqn_dueling_gamma0999,mean,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,mean,single,5-9,,val_excess_return,mean,-0.03981202367168453
+dqn_dueling_gamma0999,mean,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,mean,single,10-14,,val_excess_return,mean,-0.03872279697974659
+dqn_dueling_gamma0999,mean,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999,mean,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.1041984280596413
+dqn_dueling_gamma0999,mean,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.06007126415465748
+dqn_dueling_gamma0999,1,ensemble,0-4,mean_q,val_excess_return,value,-0.0039388934646900076
+dqn_dueling_gamma0999,1,ensemble,0-4,mean_q,val_sharpe,value,0.8613000605410027
+dqn_dueling_gamma0999,1,ensemble,0-4,mean_q,val_n_trades,value,293.0
+dqn_dueling_gamma0999,1,ensemble,0-4,mean_q,ensemble_gain,value,0.0373459627402448
+dqn_dueling_gamma0999,2,ensemble,0-4,mean_q,val_excess_return,value,-0.014898682137264752
+dqn_dueling_gamma0999,2,ensemble,0-4,mean_q,val_sharpe,value,-2.302087111223165
+dqn_dueling_gamma0999,2,ensemble,0-4,mean_q,val_n_trades,value,591.0
+dqn_dueling_gamma0999,2,ensemble,0-4,mean_q,ensemble_gain,value,-0.08733506054934452
+dqn_dueling_gamma0999,3,ensemble,0-4,mean_q,val_excess_return,value,0.06959511902951232
+dqn_dueling_gamma0999,3,ensemble,0-4,mean_q,val_sharpe,value,0.4095859523041908
+dqn_dueling_gamma0999,3,ensemble,0-4,mean_q,val_n_trades,value,78.0
+dqn_dueling_gamma0999,3,ensemble,0-4,mean_q,ensemble_gain,value,0.03996891978773842
+dqn_dueling_gamma0999,mean,ensemble,0-4,mean_q,val_excess_return,mean_over_folds,0.016919181142519186
+dqn_dueling_gamma0999,mean,ensemble,0-4,mean_q,val_sharpe,mean_over_folds,-0.34373369945932386
+dqn_dueling_gamma0999,mean,ensemble,0-4,mean_q,val_n_trades,mean_over_folds,320.6666666666667
+dqn_dueling_gamma0999,mean,ensemble,0-4,mean_q,ensemble_gain,mean_over_folds,-0.0033400593404537666
+dqn_dueling_gamma0999,mean,ensemble,0-4,mean_q,positive_folds,k,1.0
+dqn_dueling_gamma0999,mean,ensemble,0-4,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999,mean,ensemble,0-4,mean_q,positive_2of3,value,0.0
+dqn_dueling_gamma0999,mean,ensemble,0-4,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999,1,ensemble,0-4,vote,val_excess_return,value,0.09484273959596323
+dqn_dueling_gamma0999,1,ensemble,0-4,vote,val_sharpe,value,1.7736624018181952
+dqn_dueling_gamma0999,1,ensemble,0-4,vote,val_n_trades,value,376.0
+dqn_dueling_gamma0999,1,ensemble,0-4,vote,ensemble_gain,value,0.13612759580089803
+dqn_dueling_gamma0999,2,ensemble,0-4,vote,val_excess_return,value,-0.041802893849520184
+dqn_dueling_gamma0999,2,ensemble,0-4,vote,val_sharpe,value,-2.7672642464292214
+dqn_dueling_gamma0999,2,ensemble,0-4,vote,val_n_trades,value,731.0
+dqn_dueling_gamma0999,2,ensemble,0-4,vote,ensemble_gain,value,-0.11423927226159995
+dqn_dueling_gamma0999,3,ensemble,0-4,vote,val_excess_return,value,0.09547335801947199
+dqn_dueling_gamma0999,3,ensemble,0-4,vote,val_sharpe,value,0.7971577389519574
+dqn_dueling_gamma0999,3,ensemble,0-4,vote,val_n_trades,value,90.0
+dqn_dueling_gamma0999,3,ensemble,0-4,vote,ensemble_gain,value,0.06584715877769809
+dqn_dueling_gamma0999,mean,ensemble,0-4,vote,val_excess_return,mean_over_folds,0.04950440125530501
+dqn_dueling_gamma0999,mean,ensemble,0-4,vote,val_sharpe,mean_over_folds,-0.06548136855302293
+dqn_dueling_gamma0999,mean,ensemble,0-4,vote,val_n_trades,mean_over_folds,399.0
+dqn_dueling_gamma0999,mean,ensemble,0-4,vote,ensemble_gain,mean_over_folds,0.029245160772332055
+dqn_dueling_gamma0999,mean,ensemble,0-4,vote,positive_folds,k,2.0
+dqn_dueling_gamma0999,mean,ensemble,0-4,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999,mean,ensemble,0-4,vote,positive_2of3,value,1.0
+dqn_dueling_gamma0999,mean,ensemble,0-4,vote,above_always_flat,value,1.0
+dqn_dueling_gamma0999,1,ensemble,5-9,mean_q,val_excess_return,value,0.0979414820899509
+dqn_dueling_gamma0999,1,ensemble,5-9,mean_q,val_sharpe,value,1.8009656854854605
+dqn_dueling_gamma0999,1,ensemble,5-9,mean_q,val_n_trades,value,646.0
+dqn_dueling_gamma0999,1,ensemble,5-9,mean_q,ensemble_gain,value,0.2291058422410463
+dqn_dueling_gamma0999,2,ensemble,5-9,mean_q,val_excess_return,value,0.19280177910285357
+dqn_dueling_gamma0999,2,ensemble,5-9,mean_q,val_sharpe,value,0.7738192871898036
+dqn_dueling_gamma0999,2,ensemble,5-9,mean_q,val_n_trades,value,516.0
+dqn_dueling_gamma0999,2,ensemble,5-9,mean_q,ensemble_gain,value,0.094114028718518
+dqn_dueling_gamma0999,3,ensemble,5-9,mean_q,val_excess_return,value,0.036074623629427816
+dqn_dueling_gamma0999,3,ensemble,5-9,mean_q,val_sharpe,value,-0.10338797762484324
+dqn_dueling_gamma0999,3,ensemble,5-9,mean_q,val_n_trades,value,104.0
+dqn_dueling_gamma0999,3,ensemble,5-9,mean_q,ensemble_gain,value,0.1230340848777216
+dqn_dueling_gamma0999,mean,ensemble,5-9,mean_q,val_excess_return,mean_over_folds,0.1089392949407441
+dqn_dueling_gamma0999,mean,ensemble,5-9,mean_q,val_sharpe,mean_over_folds,0.8237989983501404
+dqn_dueling_gamma0999,mean,ensemble,5-9,mean_q,val_n_trades,mean_over_folds,422.0
+dqn_dueling_gamma0999,mean,ensemble,5-9,mean_q,ensemble_gain,mean_over_folds,0.14875131861242863
+dqn_dueling_gamma0999,mean,ensemble,5-9,mean_q,positive_folds,k,3.0
+dqn_dueling_gamma0999,mean,ensemble,5-9,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999,mean,ensemble,5-9,mean_q,positive_2of3,value,1.0
+dqn_dueling_gamma0999,mean,ensemble,5-9,mean_q,above_always_flat,value,1.0
+dqn_dueling_gamma0999,1,ensemble,5-9,vote,val_excess_return,value,0.03694658013515428
+dqn_dueling_gamma0999,1,ensemble,5-9,vote,val_sharpe,value,1.1870924873252062
+dqn_dueling_gamma0999,1,ensemble,5-9,vote,val_n_trades,value,855.0
+dqn_dueling_gamma0999,1,ensemble,5-9,vote,ensemble_gain,value,0.16811094028624968
+dqn_dueling_gamma0999,2,ensemble,5-9,vote,val_excess_return,value,0.3516498698643771
+dqn_dueling_gamma0999,2,ensemble,5-9,vote,val_sharpe,value,2.3688007370904116
+dqn_dueling_gamma0999,2,ensemble,5-9,vote,val_n_trades,value,596.0
+dqn_dueling_gamma0999,2,ensemble,5-9,vote,ensemble_gain,value,0.2529621194800415
+dqn_dueling_gamma0999,3,ensemble,5-9,vote,val_excess_return,value,-0.055198073375347545
+dqn_dueling_gamma0999,3,ensemble,5-9,vote,val_sharpe,value,-1.6057621252927468
+dqn_dueling_gamma0999,3,ensemble,5-9,vote,val_n_trades,value,196.0
+dqn_dueling_gamma0999,3,ensemble,5-9,vote,ensemble_gain,value,0.031761387872946245
+dqn_dueling_gamma0999,mean,ensemble,5-9,vote,val_excess_return,mean_over_folds,0.11113279220806127
+dqn_dueling_gamma0999,mean,ensemble,5-9,vote,val_sharpe,mean_over_folds,0.6500436997076237
+dqn_dueling_gamma0999,mean,ensemble,5-9,vote,val_n_trades,mean_over_folds,549.0
+dqn_dueling_gamma0999,mean,ensemble,5-9,vote,ensemble_gain,mean_over_folds,0.15094481587974581
+dqn_dueling_gamma0999,mean,ensemble,5-9,vote,positive_folds,k,2.0
+dqn_dueling_gamma0999,mean,ensemble,5-9,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999,mean,ensemble,5-9,vote,positive_2of3,value,1.0
+dqn_dueling_gamma0999,mean,ensemble,5-9,vote,above_always_flat,value,1.0
+dqn_dueling_gamma0999,1,ensemble,10-14,mean_q,val_excess_return,value,-0.12182597624070124
+dqn_dueling_gamma0999,1,ensemble,10-14,mean_q,val_sharpe,value,-0.28952603945994076
+dqn_dueling_gamma0999,1,ensemble,10-14,mean_q,val_n_trades,value,695.0
+dqn_dueling_gamma0999,1,ensemble,10-14,mean_q,ensemble_gain,value,-0.017461847041387202
+dqn_dueling_gamma0999,2,ensemble,10-14,mean_q,val_excess_return,value,-0.05651897883058887
+dqn_dueling_gamma0999,2,ensemble,10-14,mean_q,val_sharpe,value,-2.2219602337782924
+dqn_dueling_gamma0999,2,ensemble,10-14,mean_q,val_n_trades,value,700.0
+dqn_dueling_gamma0999,2,ensemble,10-14,mean_q,ensemble_gain,value,-0.08345341734034994
+dqn_dueling_gamma0999,3,ensemble,10-14,mean_q,val_excess_return,value,0.1585843406039973
+dqn_dueling_gamma0999,3,ensemble,10-14,mean_q,val_sharpe,value,1.1617834967537504
+dqn_dueling_gamma0999,3,ensemble,10-14,mean_q,val_n_trades,value,293.0
+dqn_dueling_gamma0999,3,ensemble,10-14,mean_q,ensemble_gain,value,0.19732304085368407
+dqn_dueling_gamma0999,mean,ensemble,10-14,mean_q,val_excess_return,mean_over_folds,-0.006586871489097608
+dqn_dueling_gamma0999,mean,ensemble,10-14,mean_q,val_sharpe,mean_over_folds,-0.44990092549482763
+dqn_dueling_gamma0999,mean,ensemble,10-14,mean_q,val_n_trades,mean_over_folds,562.6666666666666
+dqn_dueling_gamma0999,mean,ensemble,10-14,mean_q,ensemble_gain,mean_over_folds,0.032135925490648976
+dqn_dueling_gamma0999,mean,ensemble,10-14,mean_q,positive_folds,k,1.0
+dqn_dueling_gamma0999,mean,ensemble,10-14,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999,mean,ensemble,10-14,mean_q,positive_2of3,value,0.0
+dqn_dueling_gamma0999,mean,ensemble,10-14,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999,1,ensemble,10-14,vote,val_excess_return,value,0.14160493036531707
+dqn_dueling_gamma0999,1,ensemble,10-14,vote,val_sharpe,value,1.8448544323456868
+dqn_dueling_gamma0999,1,ensemble,10-14,vote,val_n_trades,value,768.0
+dqn_dueling_gamma0999,1,ensemble,10-14,vote,ensemble_gain,value,0.2459690595646311
+dqn_dueling_gamma0999,2,ensemble,10-14,vote,val_excess_return,value,0.011231517777984923
+dqn_dueling_gamma0999,2,ensemble,10-14,vote,val_sharpe,value,-1.426166777735592
+dqn_dueling_gamma0999,2,ensemble,10-14,vote,val_n_trades,value,699.0
+dqn_dueling_gamma0999,2,ensemble,10-14,vote,ensemble_gain,value,-0.01570292073177615
+dqn_dueling_gamma0999,3,ensemble,10-14,vote,val_excess_return,value,0.12226487301739764
+dqn_dueling_gamma0999,3,ensemble,10-14,vote,val_sharpe,value,0.8328780820220957
+dqn_dueling_gamma0999,3,ensemble,10-14,vote,val_n_trades,value,315.0
+dqn_dueling_gamma0999,3,ensemble,10-14,vote,ensemble_gain,value,0.16100357326708442
+dqn_dueling_gamma0999,mean,ensemble,10-14,vote,val_excess_return,mean_over_folds,0.09170044038689988
+dqn_dueling_gamma0999,mean,ensemble,10-14,vote,val_sharpe,mean_over_folds,0.41718857887739685
+dqn_dueling_gamma0999,mean,ensemble,10-14,vote,val_n_trades,mean_over_folds,594.0
+dqn_dueling_gamma0999,mean,ensemble,10-14,vote,ensemble_gain,mean_over_folds,0.13042323736664646
+dqn_dueling_gamma0999,mean,ensemble,10-14,vote,positive_folds,k,3.0
+dqn_dueling_gamma0999,mean,ensemble,10-14,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999,mean,ensemble,10-14,vote,positive_2of3,value,1.0
+dqn_dueling_gamma0999,mean,ensemble,10-14,vote,above_always_flat,value,1.0
+dqn_dueling_gamma0999,1,ensemble,5-14,mean_q,val_excess_return,value,0.09324135869958217
+dqn_dueling_gamma0999,1,ensemble,5-14,mean_q,val_sharpe,value,1.5973830022468227
+dqn_dueling_gamma0999,1,ensemble,5-14,mean_q,val_n_trades,value,710.0
+dqn_dueling_gamma0999,1,ensemble,5-14,mean_q,ensemble_gain,value,0.21100560337478685
+dqn_dueling_gamma0999,2,ensemble,5-14,mean_q,val_excess_return,value,0.008499322175590684
+dqn_dueling_gamma0999,2,ensemble,5-14,mean_q,val_sharpe,value,-1.3312066199385686
+dqn_dueling_gamma0999,2,ensemble,5-14,mean_q,val_n_trades,value,462.0
+dqn_dueling_gamma0999,2,ensemble,5-14,mean_q,ensemble_gain,value,-0.05431177227145764
+dqn_dueling_gamma0999,3,ensemble,5-14,mean_q,val_excess_return,value,-0.09581270950551846
+dqn_dueling_gamma0999,3,ensemble,5-14,mean_q,val_sharpe,value,-1.9299913093700893
+dqn_dueling_gamma0999,3,ensemble,5-14,mean_q,val_n_trades,value,146.0
+dqn_dueling_gamma0999,3,ensemble,5-14,mean_q,ensemble_gain,value,-0.03296362875652817
+dqn_dueling_gamma0999,mean,ensemble,5-14,mean_q,val_excess_return,mean_over_folds,0.001975990456551465
+dqn_dueling_gamma0999,mean,ensemble,5-14,mean_q,val_sharpe,mean_over_folds,-0.5546049756872784
+dqn_dueling_gamma0999,mean,ensemble,5-14,mean_q,val_n_trades,mean_over_folds,439.3333333333333
+dqn_dueling_gamma0999,mean,ensemble,5-14,mean_q,ensemble_gain,mean_over_folds,0.041243400782267015
+dqn_dueling_gamma0999,mean,ensemble,5-14,mean_q,positive_folds,k,2.0
+dqn_dueling_gamma0999,mean,ensemble,5-14,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999,mean,ensemble,5-14,mean_q,positive_2of3,value,1.0
+dqn_dueling_gamma0999,mean,ensemble,5-14,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999,1,ensemble,5-14,vote,val_excess_return,value,0.2032412626240967
+dqn_dueling_gamma0999,1,ensemble,5-14,vote,val_sharpe,value,2.278705316567899
+dqn_dueling_gamma0999,1,ensemble,5-14,vote,val_n_trades,value,707.0
+dqn_dueling_gamma0999,1,ensemble,5-14,vote,ensemble_gain,value,0.3210055072993014
+dqn_dueling_gamma0999,2,ensemble,5-14,vote,val_excess_return,value,0.10413291972501404
+dqn_dueling_gamma0999,2,ensemble,5-14,vote,val_sharpe,value,-0.22223462102175137
+dqn_dueling_gamma0999,2,ensemble,5-14,vote,val_n_trades,value,492.0
+dqn_dueling_gamma0999,2,ensemble,5-14,vote,ensemble_gain,value,0.04132182527796571
+dqn_dueling_gamma0999,3,ensemble,5-14,vote,val_excess_return,value,-0.12663315086229365
+dqn_dueling_gamma0999,3,ensemble,5-14,vote,val_sharpe,value,-2.2243026596168654
+dqn_dueling_gamma0999,3,ensemble,5-14,vote,val_n_trades,value,188.0
+dqn_dueling_gamma0999,3,ensemble,5-14,vote,ensemble_gain,value,-0.06378407011330336
+dqn_dueling_gamma0999,mean,ensemble,5-14,vote,val_excess_return,mean_over_folds,0.06024701049560569
+dqn_dueling_gamma0999,mean,ensemble,5-14,vote,val_sharpe,mean_over_folds,-0.05594398802357258
+dqn_dueling_gamma0999,mean,ensemble,5-14,vote,val_n_trades,mean_over_folds,462.3333333333333
+dqn_dueling_gamma0999,mean,ensemble,5-14,vote,ensemble_gain,mean_over_folds,0.09951442082132124
+dqn_dueling_gamma0999,mean,ensemble,5-14,vote,positive_folds,k,2.0
+dqn_dueling_gamma0999,mean,ensemble,5-14,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999,mean,ensemble,5-14,vote,positive_2of3,value,1.0
+dqn_dueling_gamma0999,mean,ensemble,5-14,vote,above_always_flat,value,1.0
+dqn_dueling_gamma0999,1,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.10188037555464091
+dqn_dueling_gamma0999,2,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.20770046124011832
+dqn_dueling_gamma0999,3,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.033520495400084505
+dqn_dueling_gamma0999,mean,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.09202011379822492
+dqn_dueling_gamma0999,1,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.11788708277601123
+dqn_dueling_gamma0999,2,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.04162029669332412
+dqn_dueling_gamma0999,3,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.08898922157448497
+dqn_dueling_gamma0999,mean,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.023506052631616793
+dqn_dueling_gamma0999,1,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.21976745833065214
+dqn_dueling_gamma0999,2,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.24932075793344244
+dqn_dueling_gamma0999,3,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.12250971697456947
+dqn_dueling_gamma0999,mean,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.1155261664298417
+dqn_dueling_gamma0999,1,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.09718025216427217
+dqn_dueling_gamma0999,2,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.023398004312855436
+dqn_dueling_gamma0999,3,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.16540782853503078
+dqn_dueling_gamma0999,mean,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.01494319068596772
+dqn_dueling_gamma0999,1,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.14651163888710142
+dqn_dueling_gamma0999,2,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.16621383862229497
+dqn_dueling_gamma0999,3,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.08167314464971298
+dqn_dueling_gamma0999,mean,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.07701744428656114
+dqn_dueling_gamma0999,1,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.05789615946080895
+dqn_dueling_gamma0999,2,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.39345276371389726
+dqn_dueling_gamma0999,3,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.15067143139481953
+dqn_dueling_gamma0999,mean,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.06162839095275626
+dqn_dueling_gamma0999,1,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.04676219076935384
+dqn_dueling_gamma0999,2,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.05303441162750511
+dqn_dueling_gamma0999,3,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.026791514997925647
+dqn_dueling_gamma0999,mean,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.04219603913159487
+dqn_dueling_gamma0999,1,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.10465835023016279
+dqn_dueling_gamma0999,2,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.34041835208639215
+dqn_dueling_gamma0999,3,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.17746294639274518
+dqn_dueling_gamma0999,mean,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.01943235182116139
+dqn_dueling_gamma0999,1,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.10839852302813346
+dqn_dueling_gamma0999,2,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.14593581357453422
+dqn_dueling_gamma0999,3,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.22210650888176564
+dqn_dueling_gamma0999,mean,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.010742609240300682
+dqn_dueling_gamma0999,1,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.06977223348677519
+dqn_dueling_gamma0999,2,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.2623018424759315
+dqn_dueling_gamma0999,3,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.11830863092849679
+dqn_dueling_gamma0999,mean,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.041085593968504176
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_excess_return,mean,-0.10807537560704812
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_excess_return,std,0.20199212233080518
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_excess_return,min,-0.4767436290174837
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_excess_return,max,0.2856544450984262
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_sharpe,mean,-0.3443521114993551
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_sharpe,std,2.1669936708070994
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_sharpe,min,-4.30174250492334
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_sharpe,max,3.2884001826394305
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_n_trades,mean,779.0
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_n_trades,std,237.24580381657213
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_n_trades,min,269.0
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_n_trades,max,1190.0
+dqn_dueling_gamma0999_rexcess,1,single,0-4,,val_excess_return,mean,-0.21583719711972726
+dqn_dueling_gamma0999_rexcess,1,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,1,single,5-9,,val_excess_return,mean,-0.046928888628711515
+dqn_dueling_gamma0999_rexcess,1,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,1,single,10-14,,val_excess_return,mean,-0.06146004107270564
+dqn_dueling_gamma0999_rexcess,1,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,1,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.235249463441758
+dqn_dueling_gamma0999_rexcess,1,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.16890830849101574
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_excess_return,mean,-0.039279754473314374
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_excess_return,std,0.19442442554952513
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_excess_return,min,-0.28218273249991954
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_excess_return,max,0.44339945525212165
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_sharpe,mean,-2.3924088630989297
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_sharpe,std,3.105374968684905
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_sharpe,min,-7.569605924442231
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_sharpe,max,4.883330392196305
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_n_trades,mean,712.0666666666667
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_n_trades,std,292.9667135326047
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_n_trades,min,212.0
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_n_trades,max,1209.0
+dqn_dueling_gamma0999_rexcess,2,single,0-4,,val_excess_return,mean,-0.11688304186187733
+dqn_dueling_gamma0999_rexcess,2,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,2,single,5-9,,val_excess_return,mean,0.07941197850182684
+dqn_dueling_gamma0999_rexcess,2,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,2,single,10-14,,val_excess_return,mean,-0.08036820005989265
+dqn_dueling_gamma0999_rexcess,2,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,2,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.2161636969189705
+dqn_dueling_gamma0999_rexcess,2,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.19629502036370416
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_excess_return,mean,-0.02113410712394604
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_excess_return,std,0.13255429022162585
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_excess_return,min,-0.22947125214981112
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_excess_return,max,0.20778156268110148
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_sharpe,mean,-0.9737419605987618
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_sharpe,std,2.056282988027648
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_sharpe,min,-4.373604636678185
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_sharpe,max,2.7986374691723017
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_n_trades,mean,779.5333333333333
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_n_trades,std,236.8736452405033
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_n_trades,min,367.0
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_n_trades,max,1180.0
+dqn_dueling_gamma0999_rexcess,3,single,0-4,,val_excess_return,mean,0.006134886224195802
+dqn_dueling_gamma0999_rexcess,3,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,3,single,5-9,,val_excess_return,mean,0.003820225136123301
+dqn_dueling_gamma0999_rexcess,3,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,3,single,10-14,,val_excess_return,mean,-0.07335743273215722
+dqn_dueling_gamma0999_rexcess,3,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,3,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.15575002845151123
+dqn_dueling_gamma0999_rexcess,3,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.0023146610880725007
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_excess_return,mean,-0.056163079068102854
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_excess_return,std,0.08494138561908085
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_excess_return,min,-0.1934074976305207
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_excess_return,max,0.12728557716679248
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_sharpe,mean,-1.2368343117323486
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_sharpe,std,1.3068997710106565
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_sharpe,min,-3.1412901074822703
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_sharpe,max,1.5907770277019022
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_n_trades,mean,756.8666666666666
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_n_trades,std,178.05576083983905
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_n_trades,min,282.6666666666667
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_n_trades,max,969.0
+dqn_dueling_gamma0999_rexcess,mean,single,0-4,,val_excess_return,mean,-0.10886178425246959
+dqn_dueling_gamma0999_rexcess,mean,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,mean,single,5-9,,val_excess_return,mean,0.012101105003079541
+dqn_dueling_gamma0999_rexcess,mean,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,mean,single,10-14,,val_excess_return,mean,-0.0717285579549185
+dqn_dueling_gamma0999_rexcess,mean,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rexcess,mean,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.09666113258420424
+dqn_dueling_gamma0999_rexcess,mean,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.12096288925554913
+dqn_dueling_gamma0999_rexcess,1,ensemble,0-4,mean_q,val_excess_return,value,0.23537623660831342
+dqn_dueling_gamma0999_rexcess,1,ensemble,0-4,mean_q,val_sharpe,value,2.1667898333817663
+dqn_dueling_gamma0999_rexcess,1,ensemble,0-4,mean_q,val_n_trades,value,791.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,0-4,mean_q,ensemble_gain,value,0.4512134337280407
+dqn_dueling_gamma0999_rexcess,2,ensemble,0-4,mean_q,val_excess_return,value,-0.12076989305551222
+dqn_dueling_gamma0999_rexcess,2,ensemble,0-4,mean_q,val_sharpe,value,-3.003795141604419
+dqn_dueling_gamma0999_rexcess,2,ensemble,0-4,mean_q,val_n_trades,value,745.0
+dqn_dueling_gamma0999_rexcess,2,ensemble,0-4,mean_q,ensemble_gain,value,-0.0038868511936348965
+dqn_dueling_gamma0999_rexcess,3,ensemble,0-4,mean_q,val_excess_return,value,-0.06392244993599705
+dqn_dueling_gamma0999_rexcess,3,ensemble,0-4,mean_q,val_sharpe,value,-1.1591243638478943
+dqn_dueling_gamma0999_rexcess,3,ensemble,0-4,mean_q,val_n_trades,value,577.0
+dqn_dueling_gamma0999_rexcess,3,ensemble,0-4,mean_q,ensemble_gain,value,-0.07005733616019286
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,mean_q,val_excess_return,mean_over_folds,0.01689463120560138
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,mean_q,val_sharpe,mean_over_folds,-0.665376557356849
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,mean_q,val_n_trades,mean_over_folds,704.3333333333334
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,mean_q,ensemble_gain,mean_over_folds,0.12575641545807098
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,mean_q,positive_folds,k,1.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,mean_q,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,0-4,vote,val_excess_return,value,-0.07497427165866033
+dqn_dueling_gamma0999_rexcess,1,ensemble,0-4,vote,val_sharpe,value,0.14940584419950212
+dqn_dueling_gamma0999_rexcess,1,ensemble,0-4,vote,val_n_trades,value,936.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,0-4,vote,ensemble_gain,value,0.14086292546106693
+dqn_dueling_gamma0999_rexcess,2,ensemble,0-4,vote,val_excess_return,value,-0.16780762760894485
+dqn_dueling_gamma0999_rexcess,2,ensemble,0-4,vote,val_sharpe,value,-3.9129765297548498
+dqn_dueling_gamma0999_rexcess,2,ensemble,0-4,vote,val_n_trades,value,785.0
+dqn_dueling_gamma0999_rexcess,2,ensemble,0-4,vote,ensemble_gain,value,-0.05092458574706753
+dqn_dueling_gamma0999_rexcess,3,ensemble,0-4,vote,val_excess_return,value,0.026327989457696543
+dqn_dueling_gamma0999_rexcess,3,ensemble,0-4,vote,val_sharpe,value,-0.16852006705782527
+dqn_dueling_gamma0999_rexcess,3,ensemble,0-4,vote,val_n_trades,value,693.0
+dqn_dueling_gamma0999_rexcess,3,ensemble,0-4,vote,ensemble_gain,value,0.020193103233500743
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,vote,val_excess_return,mean_over_folds,-0.07215130326996955
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,vote,val_sharpe,mean_over_folds,-1.3106969175377243
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,vote,val_n_trades,mean_over_folds,804.6666666666666
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,vote,ensemble_gain,mean_over_folds,0.03671048098250005
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,vote,positive_folds,k,1.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,vote,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,0-4,vote,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-9,mean_q,val_excess_return,value,0.10942432649030231
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-9,mean_q,val_sharpe,value,2.064666202482183
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-9,mean_q,val_n_trades,value,818.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-9,mean_q,ensemble_gain,value,0.15635321511901384
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-9,mean_q,val_excess_return,value,0.06561730065901461
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-9,mean_q,val_sharpe,value,-0.7641337824439925
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-9,mean_q,val_n_trades,value,350.0
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-9,mean_q,ensemble_gain,value,-0.013794677842812228
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-9,mean_q,val_excess_return,value,-0.058922609514234336
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-9,mean_q,val_sharpe,value,-1.6630184433094974
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-9,mean_q,val_n_trades,value,544.0
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-9,mean_q,ensemble_gain,value,-0.06274283465035764
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,mean_q,val_excess_return,mean_over_folds,0.038706339211694196
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,mean_q,val_sharpe,mean_over_folds,-0.12082867442376903
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,mean_q,val_n_trades,mean_over_folds,570.6666666666666
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,mean_q,ensemble_gain,mean_over_folds,0.02660523420861466
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,mean_q,positive_folds,k,2.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,mean_q,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,mean_q,above_always_flat,value,1.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-9,vote,val_excess_return,value,0.02834415712688232
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-9,vote,val_sharpe,value,1.1789105871937657
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-9,vote,val_n_trades,value,823.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-9,vote,ensemble_gain,value,0.07527304575559383
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-9,vote,val_excess_return,value,0.13883263452891503
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-9,vote,val_sharpe,value,0.19323547780729425
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-9,vote,val_n_trades,value,452.0
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-9,vote,ensemble_gain,value,0.059420656027088195
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-9,vote,val_excess_return,value,-0.006939039268325065
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-9,vote,val_sharpe,value,-0.775529988470834
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-9,vote,val_n_trades,value,584.0
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-9,vote,ensemble_gain,value,-0.010759264404448365
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,vote,val_excess_return,mean_over_folds,0.05341258412915743
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,vote,val_sharpe,mean_over_folds,0.19887202551007532
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,vote,val_n_trades,mean_over_folds,619.6666666666666
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,vote,ensemble_gain,mean_over_folds,0.04131147912607789
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,vote,positive_folds,k,2.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,vote,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-9,vote,above_always_flat,value,1.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,10-14,mean_q,val_excess_return,value,-0.19568698283069874
+dqn_dueling_gamma0999_rexcess,1,ensemble,10-14,mean_q,val_sharpe,value,-1.1132432325507218
+dqn_dueling_gamma0999_rexcess,1,ensemble,10-14,mean_q,val_n_trades,value,623.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,10-14,mean_q,ensemble_gain,value,-0.1342269417579931
+dqn_dueling_gamma0999_rexcess,2,ensemble,10-14,mean_q,val_excess_return,value,-0.11862711121837788
+dqn_dueling_gamma0999_rexcess,2,ensemble,10-14,mean_q,val_sharpe,value,-2.454692127986775
+dqn_dueling_gamma0999_rexcess,2,ensemble,10-14,mean_q,val_n_trades,value,210.0
+dqn_dueling_gamma0999_rexcess,2,ensemble,10-14,mean_q,ensemble_gain,value,-0.03825891115848523
+dqn_dueling_gamma0999_rexcess,3,ensemble,10-14,mean_q,val_excess_return,value,-0.07943088347954419
+dqn_dueling_gamma0999_rexcess,3,ensemble,10-14,mean_q,val_sharpe,value,-1.3779387970091344
+dqn_dueling_gamma0999_rexcess,3,ensemble,10-14,mean_q,val_n_trades,value,473.0
+dqn_dueling_gamma0999_rexcess,3,ensemble,10-14,mean_q,ensemble_gain,value,-0.006073450747386966
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,mean_q,val_excess_return,mean_over_folds,-0.1312483258428736
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,mean_q,val_sharpe,mean_over_folds,-1.6486247191822105
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,mean_q,val_n_trades,mean_over_folds,435.3333333333333
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,mean_q,ensemble_gain,mean_over_folds,-0.0595197678879551
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,mean_q,positive_folds,k,0.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,mean_q,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,10-14,vote,val_excess_return,value,-0.07688694639137528
+dqn_dueling_gamma0999_rexcess,1,ensemble,10-14,vote,val_sharpe,value,0.14057855798932703
+dqn_dueling_gamma0999_rexcess,1,ensemble,10-14,vote,val_n_trades,value,659.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,10-14,vote,ensemble_gain,value,-0.015426905318669637
+dqn_dueling_gamma0999_rexcess,2,ensemble,10-14,vote,val_excess_return,value,-0.09866070185115694
+dqn_dueling_gamma0999_rexcess,2,ensemble,10-14,vote,val_sharpe,value,-2.403492819892153
+dqn_dueling_gamma0999_rexcess,2,ensemble,10-14,vote,val_n_trades,value,349.0
+dqn_dueling_gamma0999_rexcess,2,ensemble,10-14,vote,ensemble_gain,value,-0.018292501791264293
+dqn_dueling_gamma0999_rexcess,3,ensemble,10-14,vote,val_excess_return,value,0.03211679727909489
+dqn_dueling_gamma0999_rexcess,3,ensemble,10-14,vote,val_sharpe,value,-0.1165717683853103
+dqn_dueling_gamma0999_rexcess,3,ensemble,10-14,vote,val_n_trades,value,490.0
+dqn_dueling_gamma0999_rexcess,3,ensemble,10-14,vote,ensemble_gain,value,0.10547423001125211
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,vote,val_excess_return,mean_over_folds,-0.04781028365447911
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,vote,val_sharpe,mean_over_folds,-0.7931620100960454
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,vote,val_n_trades,mean_over_folds,499.3333333333333
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,vote,ensemble_gain,mean_over_folds,0.023918274300439395
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,vote,positive_folds,k,1.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,vote,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,10-14,vote,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-14,mean_q,val_excess_return,value,0.31673509859050486
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-14,mean_q,val_sharpe,value,3.2201447881194003
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-14,mean_q,val_n_trades,value,598.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-14,mean_q,ensemble_gain,value,0.3709295634412134
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-14,mean_q,val_excess_return,value,0.1292550865843214
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-14,mean_q,val_sharpe,value,0.060464556527792646
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-14,mean_q,val_n_trades,value,298.0
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-14,mean_q,ensemble_gain,value,0.12973319736335429
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-14,mean_q,val_excess_return,value,-0.21807121300757515
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-14,mean_q,val_sharpe,value,-4.136811875485409
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-14,mean_q,val_n_trades,value,431.0
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-14,mean_q,ensemble_gain,value,-0.18330260920955818
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,mean_q,val_excess_return,mean_over_folds,0.07597299072241703
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,mean_q,val_sharpe,mean_over_folds,-0.2854008436127388
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,mean_q,val_n_trades,mean_over_folds,442.3333333333333
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,mean_q,ensemble_gain,mean_over_folds,0.1057867171983365
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,mean_q,positive_folds,k,2.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,mean_q,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,mean_q,above_always_flat,value,1.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-14,vote,val_excess_return,value,-0.2365892941584089
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-14,vote,val_sharpe,value,-1.543493631003205
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-14,vote,val_n_trades,value,602.0
+dqn_dueling_gamma0999_rexcess,1,ensemble,5-14,vote,ensemble_gain,value,-0.18239482930770032
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-14,vote,val_excess_return,value,0.23004387447664443
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-14,vote,val_sharpe,value,1.1735498970804457
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-14,vote,val_n_trades,value,328.0
+dqn_dueling_gamma0999_rexcess,2,ensemble,5-14,vote,ensemble_gain,value,0.23052198525567733
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-14,vote,val_excess_return,value,-0.07800580850782868
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-14,vote,val_sharpe,value,-1.7635726049322042
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-14,vote,val_n_trades,value,433.0
+dqn_dueling_gamma0999_rexcess,3,ensemble,5-14,vote,ensemble_gain,value,-0.04323720470981172
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,vote,val_excess_return,mean_over_folds,-0.028183742729864385
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,vote,val_sharpe,mean_over_folds,-0.7111721129516546
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,vote,val_n_trades,mean_over_folds,454.3333333333333
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,vote,ensemble_gain,mean_over_folds,0.0016299837460550966
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,vote,positive_folds,k,1.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,vote,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rexcess,mean,ensemble,5-14,vote,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.1259519101180111
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.18638719371452683
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.0049998404217627135
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.021811708006092816
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.43106321943901216
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.0021427818371343443
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.01550843354354714
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.148142957048475
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.30511130932100106
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.1842444118773925
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.020508273965309853
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.1699546650545678
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.08135886198219144
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.2500249796398336
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.1541487630715781
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.05907835951681566
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.2873754796260081
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.12425812914301788
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.013672182643539902
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.11330311003637854
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.10331842878554265
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.3066402621378599
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.03326702872602161
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.12556388739912697
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.0019126747327149474
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.06914692575778791
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.005788807821398345
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.024341019615490435
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.1052311035182576
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.23749333638007197
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.03905583654741995
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.10122286778363654
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.16161502249974857
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.3978515020855893
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.10433379796552522
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.04396756054010516
+dqn_dueling_gamma0999_rexcess,1,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.07015406901217174
+dqn_dueling_gamma0999_rexcess,2,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.20442684142523992
+dqn_dueling_gamma0999_rexcess,3,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.026037224364946637
+dqn_dueling_gamma0999_rexcess,mean,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.08370925826608465
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_excess_return,mean,-0.07537505743251935
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_excess_return,std,0.1507922101051379
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_excess_return,min,-0.405193039156189
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_excess_return,max,0.1439018528601188
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_sharpe,mean,0.20322851171475406
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_sharpe,std,1.495629901454732
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_sharpe,min,-2.9701776218170997
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_sharpe,max,2.2174587035435738
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_n_trades,mean,609.6666666666666
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_n_trades,std,121.40291045385473
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_n_trades,min,386.0
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_n_trades,max,873.0
+dqn_dueling_gamma0999_rtrade,1,single,0-4,,val_excess_return,mean,-0.030188120736576153
+dqn_dueling_gamma0999_rtrade,1,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,1,single,5-9,,val_excess_return,mean,-0.10495124126788671
+dqn_dueling_gamma0999_rtrade,1,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,1,single,10-14,,val_excess_return,mean,-0.09098581029309516
+dqn_dueling_gamma0999_rtrade,1,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,1,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.16920992458181333
+dqn_dueling_gamma0999_rtrade,1,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.07476312053131057
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_excess_return,mean,-0.02373906144112157
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_excess_return,std,0.1523624582881819
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_excess_return,min,-0.32719389205271887
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_excess_return,max,0.2824851655933145
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_sharpe,mean,-2.1309769169906003
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_sharpe,std,2.2379816632051446
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_sharpe,min,-6.983465807356291
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_sharpe,max,2.003773150080191
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_n_trades,mean,586.2
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_n_trades,std,205.5884237986176
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_n_trades,min,233.0
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_n_trades,max,862.0
+dqn_dueling_gamma0999_rtrade,2,single,0-4,,val_excess_return,mean,0.010813032754586782
+dqn_dueling_gamma0999_rtrade,2,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,2,single,5-9,,val_excess_return,mean,0.02186767738036286
+dqn_dueling_gamma0999_rtrade,2,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,2,single,10-14,,val_excess_return,mean,-0.10389789445831435
+dqn_dueling_gamma0999_rtrade,2,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,2,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.17535407526940505
+dqn_dueling_gamma0999_rtrade,2,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.01105464462577608
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_excess_return,mean,-0.05934457743440733
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_excess_return,std,0.12107062622364866
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_excess_return,min,-0.27301983933113794
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_excess_return,max,0.1872730889418761
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_sharpe,mean,-1.3988119742326834
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_sharpe,std,1.7312696397167116
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_sharpe,min,-4.9963243044721635
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_sharpe,max,1.7015635310950077
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_n_trades,mean,434.6666666666667
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_n_trades,std,198.35958209656474
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_n_trades,min,179.0
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_n_trades,max,830.0
+dqn_dueling_gamma0999_rtrade,3,single,0-4,,val_excess_return,mean,-0.11275461759246548
+dqn_dueling_gamma0999_rtrade,3,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,3,single,5-9,,val_excess_return,mean,0.03893373552968991
+dqn_dueling_gamma0999_rtrade,3,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,3,single,10-14,,val_excess_return,mean,-0.10421285024044642
+dqn_dueling_gamma0999_rtrade,3,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,3,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.13934127874333854
+dqn_dueling_gamma0999_rtrade,3,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.1516883531221554
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_excess_return,mean,-0.052819565436016076
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_excess_return,std,0.07366722707514667
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_excess_return,min,-0.18649847886438806
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_excess_return,max,0.0988053428545194
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_sharpe,mean,-1.1088534598361768
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_sharpe,std,0.8844987424770644
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_sharpe,min,-2.4446254698693526
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_sharpe,max,0.8645330520908416
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_n_trades,mean,543.5111111111112
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_n_trades,std,114.8636090206497
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_n_trades,min,381.6666666666667
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_n_trades,max,703.0
+dqn_dueling_gamma0999_rtrade,mean,single,0-4,,val_excess_return,mean,-0.04404323519148494
+dqn_dueling_gamma0999_rtrade,mean,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,mean,single,5-9,,val_excess_return,mean,-0.014716609452611312
+dqn_dueling_gamma0999_rtrade,mean,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,mean,single,10-14,,val_excess_return,mean,-0.09969885166395198
+dqn_dueling_gamma0999_rtrade,mean,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rtrade,mean,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.08496139948112234
+dqn_dueling_gamma0999_rtrade,mean,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.029326625738873627
+dqn_dueling_gamma0999_rtrade,1,ensemble,0-4,mean_q,val_excess_return,value,0.29944865753592165
+dqn_dueling_gamma0999_rtrade,1,ensemble,0-4,mean_q,val_sharpe,value,3.0415231340099247
+dqn_dueling_gamma0999_rtrade,1,ensemble,0-4,mean_q,val_n_trades,value,458.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,0-4,mean_q,ensemble_gain,value,0.3296367782724978
+dqn_dueling_gamma0999_rtrade,2,ensemble,0-4,mean_q,val_excess_return,value,-0.015149595683745742
+dqn_dueling_gamma0999_rtrade,2,ensemble,0-4,mean_q,val_sharpe,value,-2.0761752164084486
+dqn_dueling_gamma0999_rtrade,2,ensemble,0-4,mean_q,val_n_trades,value,230.0
+dqn_dueling_gamma0999_rtrade,2,ensemble,0-4,mean_q,ensemble_gain,value,-0.025962628438332525
+dqn_dueling_gamma0999_rtrade,3,ensemble,0-4,mean_q,val_excess_return,value,-0.20758062220246254
+dqn_dueling_gamma0999_rtrade,3,ensemble,0-4,mean_q,val_sharpe,value,-3.5708952007961585
+dqn_dueling_gamma0999_rtrade,3,ensemble,0-4,mean_q,val_n_trades,value,169.0
+dqn_dueling_gamma0999_rtrade,3,ensemble,0-4,mean_q,ensemble_gain,value,-0.09482600460999706
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,mean_q,val_excess_return,mean_over_folds,0.025572813216571122
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,mean_q,val_sharpe,mean_over_folds,-0.8685157610648941
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,mean_q,val_n_trades,mean_over_folds,285.6666666666667
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,mean_q,ensemble_gain,mean_over_folds,0.06961604840805607
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,mean_q,positive_folds,k,1.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,mean_q,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,mean_q,above_always_flat,value,1.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,0-4,vote,val_excess_return,value,0.22875018539533776
+dqn_dueling_gamma0999_rtrade,1,ensemble,0-4,vote,val_sharpe,value,2.5724524547888303
+dqn_dueling_gamma0999_rtrade,1,ensemble,0-4,vote,val_n_trades,value,494.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,0-4,vote,ensemble_gain,value,0.25893830613191393
+dqn_dueling_gamma0999_rtrade,2,ensemble,0-4,vote,val_excess_return,value,0.14043033785078207
+dqn_dueling_gamma0999_rtrade,2,ensemble,0-4,vote,val_sharpe,value,0.2216259325844378
+dqn_dueling_gamma0999_rtrade,2,ensemble,0-4,vote,val_n_trades,value,322.0
+dqn_dueling_gamma0999_rtrade,2,ensemble,0-4,vote,ensemble_gain,value,0.1296173050961953
+dqn_dueling_gamma0999_rtrade,3,ensemble,0-4,vote,val_excess_return,value,0.056883926811201135
+dqn_dueling_gamma0999_rtrade,3,ensemble,0-4,vote,val_sharpe,value,0.17231281666188605
+dqn_dueling_gamma0999_rtrade,3,ensemble,0-4,vote,val_n_trades,value,225.0
+dqn_dueling_gamma0999_rtrade,3,ensemble,0-4,vote,ensemble_gain,value,0.1696385444036666
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,vote,val_excess_return,mean_over_folds,0.14202148335244033
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,vote,val_sharpe,mean_over_folds,0.9887970680117181
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,vote,val_n_trades,mean_over_folds,347.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,vote,ensemble_gain,mean_over_folds,0.18606471854392526
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,vote,positive_folds,k,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,vote,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,0-4,vote,above_always_flat,value,1.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-9,mean_q,val_excess_return,value,0.1541443870065453
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-9,mean_q,val_sharpe,value,2.2048257685982944
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-9,mean_q,val_n_trades,value,359.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-9,mean_q,ensemble_gain,value,0.259095628274432
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-9,mean_q,val_excess_return,value,0.01149169487294488
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-9,mean_q,val_sharpe,value,-1.550877306001457
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-9,mean_q,val_n_trades,value,267.0
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-9,mean_q,ensemble_gain,value,-0.010375982507417982
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-9,mean_q,val_excess_return,value,-0.033489596036814895
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-9,mean_q,val_sharpe,value,-1.086425112083334
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-9,mean_q,val_n_trades,value,339.0
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-9,mean_q,ensemble_gain,value,-0.0724233315665048
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,mean_q,val_excess_return,mean_over_folds,0.0440488286142251
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,mean_q,val_sharpe,mean_over_folds,-0.1441588831621655
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,mean_q,val_n_trades,mean_over_folds,321.6666666666667
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,mean_q,ensemble_gain,mean_over_folds,0.05876543806683641
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,mean_q,positive_folds,k,2.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,mean_q,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,mean_q,above_always_flat,value,1.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-9,vote,val_excess_return,value,0.20215484605685985
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-9,vote,val_sharpe,value,2.6029552997797314
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-9,vote,val_n_trades,value,448.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-9,vote,ensemble_gain,value,0.30710608732474654
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-9,vote,val_excess_return,value,-0.04865671481451539
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-9,vote,val_sharpe,value,-2.5217196500730523
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-9,vote,val_n_trades,value,353.0
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-9,vote,ensemble_gain,value,-0.07052439219487824
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-9,vote,val_excess_return,value,-0.146004263791928
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-9,vote,val_sharpe,value,-2.7275670902220694
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-9,vote,val_n_trades,value,470.0
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-9,vote,ensemble_gain,value,-0.1849379993216179
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,vote,val_excess_return,mean_over_folds,0.0024979558168054896
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,vote,val_sharpe,mean_over_folds,-0.8821104801717968
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,vote,val_n_trades,mean_over_folds,423.6666666666667
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,vote,ensemble_gain,mean_over_folds,0.0172145652694168
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,vote,positive_folds,k,1.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,vote,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-9,vote,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,10-14,mean_q,val_excess_return,value,-0.13401145172355788
+dqn_dueling_gamma0999_rtrade,1,ensemble,10-14,mean_q,val_sharpe,value,-0.5236447020640805
+dqn_dueling_gamma0999_rtrade,1,ensemble,10-14,mean_q,val_n_trades,value,273.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,10-14,mean_q,ensemble_gain,value,-0.043025641430462724
+dqn_dueling_gamma0999_rtrade,2,ensemble,10-14,mean_q,val_excess_return,value,-0.08075902528082901
+dqn_dueling_gamma0999_rtrade,2,ensemble,10-14,mean_q,val_sharpe,value,-2.1914939212129796
+dqn_dueling_gamma0999_rtrade,2,ensemble,10-14,mean_q,val_n_trades,value,455.0
+dqn_dueling_gamma0999_rtrade,2,ensemble,10-14,mean_q,ensemble_gain,value,0.02313886917748534
+dqn_dueling_gamma0999_rtrade,3,ensemble,10-14,mean_q,val_excess_return,value,-0.16231546889665105
+dqn_dueling_gamma0999_rtrade,3,ensemble,10-14,mean_q,val_sharpe,value,-2.5185053268380453
+dqn_dueling_gamma0999_rtrade,3,ensemble,10-14,mean_q,val_n_trades,value,183.0
+dqn_dueling_gamma0999_rtrade,3,ensemble,10-14,mean_q,ensemble_gain,value,-0.05810261865620463
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,mean_q,val_excess_return,mean_over_folds,-0.12569531530034597
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,mean_q,val_sharpe,mean_over_folds,-1.744547983371702
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,mean_q,val_n_trades,mean_over_folds,303.6666666666667
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,mean_q,ensemble_gain,mean_over_folds,-0.025996463636394004
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,mean_q,positive_folds,k,0.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,mean_q,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,10-14,vote,val_excess_return,value,-0.12337733164315035
+dqn_dueling_gamma0999_rtrade,1,ensemble,10-14,vote,val_sharpe,value,-0.37112915054626966
+dqn_dueling_gamma0999_rtrade,1,ensemble,10-14,vote,val_n_trades,value,372.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,10-14,vote,ensemble_gain,value,-0.032391521350055186
+dqn_dueling_gamma0999_rtrade,2,ensemble,10-14,vote,val_excess_return,value,0.04107505886651408
+dqn_dueling_gamma0999_rtrade,2,ensemble,10-14,vote,val_sharpe,value,-0.8388853360564454
+dqn_dueling_gamma0999_rtrade,2,ensemble,10-14,vote,val_n_trades,value,529.0
+dqn_dueling_gamma0999_rtrade,2,ensemble,10-14,vote,ensemble_gain,value,0.14497295332482843
+dqn_dueling_gamma0999_rtrade,3,ensemble,10-14,vote,val_excess_return,value,-0.18525224734008539
+dqn_dueling_gamma0999_rtrade,3,ensemble,10-14,vote,val_sharpe,value,-2.4688223766592716
+dqn_dueling_gamma0999_rtrade,3,ensemble,10-14,vote,val_n_trades,value,182.0
+dqn_dueling_gamma0999_rtrade,3,ensemble,10-14,vote,ensemble_gain,value,-0.08103939709963896
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,vote,val_excess_return,mean_over_folds,-0.08918484003890721
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,vote,val_sharpe,mean_over_folds,-1.2262789544206623
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,vote,val_n_trades,mean_over_folds,361.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,vote,ensemble_gain,mean_over_folds,0.010514011625044761
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,vote,positive_folds,k,1.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,vote,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,10-14,vote,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-14,mean_q,val_excess_return,value,-0.11078580945571015
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-14,mean_q,val_sharpe,value,-0.21867786965717495
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-14,mean_q,val_n_trades,value,215.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-14,mean_q,ensemble_gain,value,-0.012817283675219213
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-14,mean_q,val_excess_return,value,0.05189232373103081
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-14,mean_q,val_sharpe,value,-0.8716538508076026
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-14,mean_q,val_n_trades,value,277.0
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-14,mean_q,ensemble_gain,value,0.09290743227000656
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-14,mean_q,val_excess_return,value,-0.034803924523860386
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-14,mean_q,val_sharpe,value,-0.9137426231651741
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-14,mean_q,val_n_trades,value,284.0
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-14,mean_q,ensemble_gain,value,-0.0021643671684821314
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,mean_q,val_excess_return,mean_over_folds,-0.031232470082846575
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,mean_q,val_sharpe,mean_over_folds,-0.6680247812099839
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,mean_q,val_n_trades,mean_over_folds,258.6666666666667
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,mean_q,ensemble_gain,mean_over_folds,0.02597526047543507
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,mean_q,positive_folds,k,1.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,mean_q,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-14,vote,val_excess_return,value,0.13271605050331137
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-14,vote,val_sharpe,value,2.1522839793294355
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-14,vote,val_n_trades,value,330.0
+dqn_dueling_gamma0999_rtrade,1,ensemble,5-14,vote,ensemble_gain,value,0.2306845762838023
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-14,vote,val_excess_return,value,0.22797756678193193
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-14,vote,val_sharpe,value,1.1337239437278213
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-14,vote,val_n_trades,value,442.0
+dqn_dueling_gamma0999_rtrade,2,ensemble,5-14,vote,ensemble_gain,value,0.26899267532090765
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-14,vote,val_excess_return,value,0.037431649171300485
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-14,vote,val_sharpe,value,-0.0550278531874084
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-14,vote,val_n_trades,value,316.0
+dqn_dueling_gamma0999_rtrade,3,ensemble,5-14,vote,ensemble_gain,value,0.07007120652667874
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,vote,val_excess_return,mean_over_folds,0.13270842215218126
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,vote,val_sharpe,mean_over_folds,1.0769933566232828
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,vote,val_n_trades,mean_over_folds,362.6666666666667
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,vote,ensemble_gain,mean_over_folds,0.1899161527104629
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,vote,positive_folds,k,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,vote,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rtrade,mean,ensemble,5-14,vote,above_always_flat,value,1.0
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.14530427052937633
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.026641290556690622
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.17409102616564764
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.018476015397653978
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.43346010925947953
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.06560942959708327
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.04526515330581149
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.1512681285169171
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.2881558387301032
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.09225072015377389
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.12882587285983615
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.16974414391457107
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.4102344669916318
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.06704191941477655
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.17277669767860215
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.0568052832994177
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.28897340617298634
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.06150048010251593
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.11606068411043176
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.11316276260971404
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.026595339338477908
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.18908705266529746
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.20288819060312913
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.13952352753563485
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.3521275170384881
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.09935527898426799
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.24213617415128652
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.23120632339134756
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.3255321777000102
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.08973177368102947
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.039247983548157395
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.0916827958557127
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.09603413489202639
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.08754722893114986
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.01945227763990065
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.00931306120025907
+dqn_dueling_gamma0999_rtrade,1,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.23475167802565874
+dqn_dueling_gamma0999_rtrade,2,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.1260580351101983
+dqn_dueling_gamma0999_rtrade,3,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.1614241161008577
+dqn_dueling_gamma0999_rtrade,mean,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.15413754892756504
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_excess_return,mean,-0.09489773814866741
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_excess_return,std,0.11789181158293861
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_excess_return,min,-0.27304314803606433
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_excess_return,max,0.1273449667413875
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_sharpe,mean,-0.07752278751625362
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_sharpe,std,1.4577736400896173
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_sharpe,min,-2.2482557082226653
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_sharpe,max,2.5728549282615516
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_n_trades,mean,672.9333333333333
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_n_trades,std,217.69095613036473
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_n_trades,min,211.0
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_n_trades,max,1021.0
+dqn_dueling_gamma0999_rdd,1,single,0-4,,val_excess_return,mean,-0.046772434001039254
+dqn_dueling_gamma0999_rdd,1,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,1,single,5-9,,val_excess_return,mean,-0.12097872458290757
+dqn_dueling_gamma0999_rdd,1,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,1,single,10-14,,val_excess_return,mean,-0.11694205586205546
+dqn_dueling_gamma0999_rdd,1,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,1,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.13420779684766077
+dqn_dueling_gamma0999_rdd,1,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.07420629058186831
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_excess_return,mean,0.028980000859381957
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_excess_return,std,0.11885391166790278
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_excess_return,min,-0.2255955293000782
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_excess_return,max,0.18277620560183405
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_sharpe,mean,-1.6045737835152813
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_sharpe,std,2.011870064185421
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_sharpe,min,-6.005829074129343
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_sharpe,max,1.1361517177986757
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_n_trades,mean,680.2666666666667
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_n_trades,std,235.41800716011105
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_n_trades,min,311.0
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_n_trades,max,1016.0
+dqn_dueling_gamma0999_rdd,2,single,0-4,,val_excess_return,mean,0.06302769078696273
+dqn_dueling_gamma0999_rdd,2,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,2,single,5-9,,val_excess_return,mean,-0.025368629779326766
+dqn_dueling_gamma0999_rdd,2,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,2,single,10-14,,val_excess_return,mean,0.049280941570509905
+dqn_dueling_gamma0999_rdd,2,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,2,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.13068506765834167
+dqn_dueling_gamma0999_rdd,2,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.08839632056628949
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_excess_return,mean,0.019777288790830093
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_excess_return,std,0.09956888658412855
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_excess_return,min,-0.14811050736143716
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_excess_return,max,0.17821893076352158
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_sharpe,mean,-0.3485649024856777
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_sharpe,std,2.002076515738138
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_sharpe,min,-3.3064469657611255
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_sharpe,max,2.60947554127528
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_n_trades,mean,665.4666666666667
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_n_trades,std,239.16039646667096
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_n_trades,min,225.0
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_n_trades,max,1052.0
+dqn_dueling_gamma0999_rdd,3,single,0-4,,val_excess_return,mean,0.030498904198780253
+dqn_dueling_gamma0999_rdd,3,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,3,single,5-9,,val_excess_return,mean,0.043788606092103555
+dqn_dueling_gamma0999_rdd,3,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,3,single,10-14,,val_excess_return,mean,-0.014955643918393524
+dqn_dueling_gamma0999_rdd,3,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,3,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.1166027624568468
+dqn_dueling_gamma0999_rdd,3,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.013289701893323302
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_excess_return,n,15.0
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_excess_return,mean,-0.01538014949948513
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_excess_return,std,0.05941403085173184
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_excess_return,min,-0.15823606367794038
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_excess_return,max,0.05738800789597143
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_sharpe,mean,-0.6768871578390708
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_sharpe,std,0.967038501069361
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_sharpe,min,-2.7952177303521832
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_sharpe,max,0.4667749627390987
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_n_trades,mean,672.8888888888888
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_n_trades,std,110.25681900710785
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_n_trades,min,466.3333333333333
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_n_trades,max,825.0
+dqn_dueling_gamma0999_rdd,mean,single,0-4,,val_excess_return,mean,0.015584720328234578
+dqn_dueling_gamma0999_rdd,mean,single,0-4,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,mean,single,5-9,,val_excess_return,mean,-0.03418624942337693
+dqn_dueling_gamma0999_rdd,mean,single,5-9,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,mean,single,10-14,,val_excess_return,mean,-0.027538919403313027
+dqn_dueling_gamma0999_rdd,mean,single,10-14,,val_excess_return,n,5.0
+dqn_dueling_gamma0999_rdd,mean,single,0-14,,val_excess_return,mean_abs_pairwise_diff,0.06625126782961333
+dqn_dueling_gamma0999_rdd,mean,single,0-4 vs 5-9,,val_excess_return,abs_diff_of_group_means,0.04977096975161151
+dqn_dueling_gamma0999_rdd,1,ensemble,0-4,mean_q,val_excess_return,value,-0.14428500271656763
+dqn_dueling_gamma0999_rdd,1,ensemble,0-4,mean_q,val_sharpe,value,-1.0387988572627689
+dqn_dueling_gamma0999_rdd,1,ensemble,0-4,mean_q,val_n_trades,value,281.0
+dqn_dueling_gamma0999_rdd,1,ensemble,0-4,mean_q,ensemble_gain,value,-0.09751256871552838
+dqn_dueling_gamma0999_rdd,2,ensemble,0-4,mean_q,val_excess_return,value,0.16191943993417102
+dqn_dueling_gamma0999_rdd,2,ensemble,0-4,mean_q,val_sharpe,value,0.9839268383366157
+dqn_dueling_gamma0999_rdd,2,ensemble,0-4,mean_q,val_n_trades,value,565.0
+dqn_dueling_gamma0999_rdd,2,ensemble,0-4,mean_q,ensemble_gain,value,0.09889174914720829
+dqn_dueling_gamma0999_rdd,3,ensemble,0-4,mean_q,val_excess_return,value,0.013937540181483965
+dqn_dueling_gamma0999_rdd,3,ensemble,0-4,mean_q,val_sharpe,value,-0.8389150291203289
+dqn_dueling_gamma0999_rdd,3,ensemble,0-4,mean_q,val_n_trades,value,350.0
+dqn_dueling_gamma0999_rdd,3,ensemble,0-4,mean_q,ensemble_gain,value,-0.016561364017296288
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,mean_q,val_excess_return,mean_over_folds,0.01052399246636245
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,mean_q,val_sharpe,mean_over_folds,-0.29792901601549404
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,mean_q,val_n_trades,mean_over_folds,398.6666666666667
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,mean_q,ensemble_gain,mean_over_folds,-0.005060727861872127
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,mean_q,positive_folds,k,2.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,mean_q,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rdd,1,ensemble,0-4,vote,val_excess_return,value,-0.04893330574355326
+dqn_dueling_gamma0999_rdd,1,ensemble,0-4,vote,val_sharpe,value,0.6555255876153775
+dqn_dueling_gamma0999_rdd,1,ensemble,0-4,vote,val_n_trades,value,531.0
+dqn_dueling_gamma0999_rdd,1,ensemble,0-4,vote,ensemble_gain,value,-0.0021608717425140034
+dqn_dueling_gamma0999_rdd,2,ensemble,0-4,vote,val_excess_return,value,0.0968502786632851
+dqn_dueling_gamma0999_rdd,2,ensemble,0-4,vote,val_sharpe,value,-0.5741622493789089
+dqn_dueling_gamma0999_rdd,2,ensemble,0-4,vote,val_n_trades,value,900.0
+dqn_dueling_gamma0999_rdd,2,ensemble,0-4,vote,ensemble_gain,value,0.03382258787632238
+dqn_dueling_gamma0999_rdd,3,ensemble,0-4,vote,val_excess_return,value,-0.012862256434370778
+dqn_dueling_gamma0999_rdd,3,ensemble,0-4,vote,val_sharpe,value,-1.4932338354873664
+dqn_dueling_gamma0999_rdd,3,ensemble,0-4,vote,val_n_trades,value,453.0
+dqn_dueling_gamma0999_rdd,3,ensemble,0-4,vote,ensemble_gain,value,-0.04336116063315103
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,vote,val_excess_return,mean_over_folds,0.011684905495120357
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,vote,val_sharpe,mean_over_folds,-0.4706234990836326
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,vote,val_n_trades,mean_over_folds,628.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,vote,ensemble_gain,mean_over_folds,-0.003899814833114218
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,vote,positive_folds,k,1.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,vote,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,0-4,vote,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rdd,1,ensemble,5-9,mean_q,val_excess_return,value,-0.05170385105229225
+dqn_dueling_gamma0999_rdd,1,ensemble,5-9,mean_q,val_sharpe,value,0.7190553027699568
+dqn_dueling_gamma0999_rdd,1,ensemble,5-9,mean_q,val_n_trades,value,487.0
+dqn_dueling_gamma0999_rdd,1,ensemble,5-9,mean_q,ensemble_gain,value,0.06927487353061532
+dqn_dueling_gamma0999_rdd,2,ensemble,5-9,mean_q,val_excess_return,value,0.14025256176065248
+dqn_dueling_gamma0999_rdd,2,ensemble,5-9,mean_q,val_sharpe,value,0.3612190830759189
+dqn_dueling_gamma0999_rdd,2,ensemble,5-9,mean_q,val_n_trades,value,413.0
+dqn_dueling_gamma0999_rdd,2,ensemble,5-9,mean_q,ensemble_gain,value,0.16562119153997926
+dqn_dueling_gamma0999_rdd,3,ensemble,5-9,mean_q,val_excess_return,value,0.14112419975870827
+dqn_dueling_gamma0999_rdd,3,ensemble,5-9,mean_q,val_sharpe,value,3.3841576214136064
+dqn_dueling_gamma0999_rdd,3,ensemble,5-9,mean_q,val_n_trades,value,175.0
+dqn_dueling_gamma0999_rdd,3,ensemble,5-9,mean_q,ensemble_gain,value,0.09733559366660471
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,mean_q,val_excess_return,mean_over_folds,0.07655763682235617
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,mean_q,val_sharpe,mean_over_folds,1.4881440024198274
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,mean_q,val_n_trades,mean_over_folds,358.3333333333333
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,mean_q,ensemble_gain,mean_over_folds,0.1107438862457331
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,mean_q,positive_folds,k,2.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,mean_q,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,mean_q,above_always_flat,value,1.0
+dqn_dueling_gamma0999_rdd,1,ensemble,5-9,vote,val_excess_return,value,-0.10584616171174499
+dqn_dueling_gamma0999_rdd,1,ensemble,5-9,vote,val_sharpe,value,-0.24915900934334806
+dqn_dueling_gamma0999_rdd,1,ensemble,5-9,vote,val_n_trades,value,488.0
+dqn_dueling_gamma0999_rdd,1,ensemble,5-9,vote,ensemble_gain,value,0.015132562871162575
+dqn_dueling_gamma0999_rdd,2,ensemble,5-9,vote,val_excess_return,value,0.16307772301584222
+dqn_dueling_gamma0999_rdd,2,ensemble,5-9,vote,val_sharpe,value,0.6909200999259992
+dqn_dueling_gamma0999_rdd,2,ensemble,5-9,vote,val_n_trades,value,546.0
+dqn_dueling_gamma0999_rdd,2,ensemble,5-9,vote,ensemble_gain,value,0.188446352795169
+dqn_dueling_gamma0999_rdd,3,ensemble,5-9,vote,val_excess_return,value,0.02915304459077228
+dqn_dueling_gamma0999_rdd,3,ensemble,5-9,vote,val_sharpe,value,-0.4224866132341813
+dqn_dueling_gamma0999_rdd,3,ensemble,5-9,vote,val_n_trades,value,280.0
+dqn_dueling_gamma0999_rdd,3,ensemble,5-9,vote,ensemble_gain,value,-0.014635561501331273
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,vote,val_excess_return,mean_over_folds,0.02879486863162317
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,vote,val_sharpe,mean_over_folds,0.006424825782823292
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,vote,val_n_trades,mean_over_folds,438.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,vote,ensemble_gain,mean_over_folds,0.0629811180550001
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,vote,positive_folds,k,2.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,vote,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-9,vote,above_always_flat,value,1.0
+dqn_dueling_gamma0999_rdd,1,ensemble,10-14,mean_q,val_excess_return,value,-0.08574470980670612
+dqn_dueling_gamma0999_rdd,1,ensemble,10-14,mean_q,val_sharpe,value,0.09929602268106806
+dqn_dueling_gamma0999_rdd,1,ensemble,10-14,mean_q,val_n_trades,value,412.0
+dqn_dueling_gamma0999_rdd,1,ensemble,10-14,mean_q,ensemble_gain,value,0.031197346055349337
+dqn_dueling_gamma0999_rdd,2,ensemble,10-14,mean_q,val_excess_return,value,-0.0407865510722798
+dqn_dueling_gamma0999_rdd,2,ensemble,10-14,mean_q,val_sharpe,value,-3.134366068013661
+dqn_dueling_gamma0999_rdd,2,ensemble,10-14,mean_q,val_n_trades,value,589.0
+dqn_dueling_gamma0999_rdd,2,ensemble,10-14,mean_q,ensemble_gain,value,-0.09006749264278971
+dqn_dueling_gamma0999_rdd,3,ensemble,10-14,mean_q,val_excess_return,value,0.06923675247808037
+dqn_dueling_gamma0999_rdd,3,ensemble,10-14,mean_q,val_sharpe,value,0.7338517566871505
+dqn_dueling_gamma0999_rdd,3,ensemble,10-14,mean_q,val_n_trades,value,666.0
+dqn_dueling_gamma0999_rdd,3,ensemble,10-14,mean_q,ensemble_gain,value,0.08419239639647388
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,mean_q,val_excess_return,mean_over_folds,-0.019098169466968518
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,mean_q,val_sharpe,mean_over_folds,-0.767072762881814
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,mean_q,val_n_trades,mean_over_folds,555.6666666666666
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,mean_q,ensemble_gain,mean_over_folds,0.008440749936344505
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,mean_q,positive_folds,k,1.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,mean_q,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rdd,1,ensemble,10-14,vote,val_excess_return,value,-0.22318648762402915
+dqn_dueling_gamma0999_rdd,1,ensemble,10-14,vote,val_sharpe,value,-2.1754957769643815
+dqn_dueling_gamma0999_rdd,1,ensemble,10-14,vote,val_n_trades,value,525.0
+dqn_dueling_gamma0999_rdd,1,ensemble,10-14,vote,ensemble_gain,value,-0.10624443176197369
+dqn_dueling_gamma0999_rdd,2,ensemble,10-14,vote,val_excess_return,value,0.0590272657306643
+dqn_dueling_gamma0999_rdd,2,ensemble,10-14,vote,val_sharpe,value,-1.080938468630079
+dqn_dueling_gamma0999_rdd,2,ensemble,10-14,vote,val_n_trades,value,856.0
+dqn_dueling_gamma0999_rdd,2,ensemble,10-14,vote,ensemble_gain,value,0.009746324160154397
+dqn_dueling_gamma0999_rdd,3,ensemble,10-14,vote,val_excess_return,value,-0.032560204714394136
+dqn_dueling_gamma0999_rdd,3,ensemble,10-14,vote,val_sharpe,value,-1.4486430447279348
+dqn_dueling_gamma0999_rdd,3,ensemble,10-14,vote,val_n_trades,value,704.0
+dqn_dueling_gamma0999_rdd,3,ensemble,10-14,vote,ensemble_gain,value,-0.01760456079600061
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,vote,val_excess_return,mean_over_folds,-0.06557314220258632
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,vote,val_sharpe,mean_over_folds,-1.5683590967741317
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,vote,val_n_trades,mean_over_folds,695.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,vote,ensemble_gain,mean_over_folds,-0.0380342227992733
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,vote,positive_folds,k,1.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,vote,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,10-14,vote,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rdd,1,ensemble,5-14,mean_q,val_excess_return,value,-0.11905872984009991
+dqn_dueling_gamma0999_rdd,1,ensemble,5-14,mean_q,val_sharpe,value,-0.5250176274988722
+dqn_dueling_gamma0999_rdd,1,ensemble,5-14,mean_q,val_n_trades,value,396.0
+dqn_dueling_gamma0999_rdd,1,ensemble,5-14,mean_q,ensemble_gain,value,-9.833961761837595e-05
+dqn_dueling_gamma0999_rdd,2,ensemble,5-14,mean_q,val_excess_return,value,0.08503665764942858
+dqn_dueling_gamma0999_rdd,2,ensemble,5-14,mean_q,val_sharpe,value,-0.8699104879368925
+dqn_dueling_gamma0999_rdd,2,ensemble,5-14,mean_q,val_n_trades,value,411.0
+dqn_dueling_gamma0999_rdd,2,ensemble,5-14,mean_q,ensemble_gain,value,0.07308050175383701
+dqn_dueling_gamma0999_rdd,3,ensemble,5-14,mean_q,val_excess_return,value,0.102166814562624
+dqn_dueling_gamma0999_rdd,3,ensemble,5-14,mean_q,val_sharpe,value,2.2217666258658815
+dqn_dueling_gamma0999_rdd,3,ensemble,5-14,mean_q,val_n_trades,value,323.0
+dqn_dueling_gamma0999_rdd,3,ensemble,5-14,mean_q,ensemble_gain,value,0.08775033347576898
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,mean_q,val_excess_return,mean_over_folds,0.022714914123984225
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,mean_q,val_sharpe,mean_over_folds,0.27561283681003895
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,mean_q,val_n_trades,mean_over_folds,376.6666666666667
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,mean_q,ensemble_gain,mean_over_folds,0.0535774985373292
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,mean_q,positive_folds,k,2.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,mean_q,positive_folds,n,3.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,mean_q,positive_2of3,value,1.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,mean_q,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rdd,1,ensemble,5-14,vote,val_excess_return,value,-0.11539619699218606
+dqn_dueling_gamma0999_rdd,1,ensemble,5-14,vote,val_sharpe,value,-0.3758468171001915
+dqn_dueling_gamma0999_rdd,1,ensemble,5-14,vote,val_n_trades,value,468.0
+dqn_dueling_gamma0999_rdd,1,ensemble,5-14,vote,ensemble_gain,value,0.0035641932302954704
+dqn_dueling_gamma0999_rdd,2,ensemble,5-14,vote,val_excess_return,value,0.14371587635146854
+dqn_dueling_gamma0999_rdd,2,ensemble,5-14,vote,val_sharpe,value,0.3667240587931803
+dqn_dueling_gamma0999_rdd,2,ensemble,5-14,vote,val_n_trades,value,573.0
+dqn_dueling_gamma0999_rdd,2,ensemble,5-14,vote,ensemble_gain,value,0.13175972045587697
+dqn_dueling_gamma0999_rdd,3,ensemble,5-14,vote,val_excess_return,value,-0.02837396652848434
+dqn_dueling_gamma0999_rdd,3,ensemble,5-14,vote,val_sharpe,value,-2.1381269188017153
+dqn_dueling_gamma0999_rdd,3,ensemble,5-14,vote,val_n_trades,value,539.0
+dqn_dueling_gamma0999_rdd,3,ensemble,5-14,vote,ensemble_gain,value,-0.04279044761533936
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,vote,val_excess_return,mean_over_folds,-1.809572306728698e-05
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,vote,val_sharpe,mean_over_folds,-0.7157498923695754
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,vote,val_n_trades,mean_over_folds,526.6666666666666
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,vote,ensemble_gain,mean_over_folds,0.030844488690277696
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,vote,positive_folds,k,1.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,vote,positive_folds,n,3.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,vote,positive_2of3,value,0.0
+dqn_dueling_gamma0999_rdd,mean,ensemble,5-14,vote,above_always_flat,value,0.0
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.09258115166427539
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.021666878173518533
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.1271866595772243
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,0-4 vs 5-9,mean_q,val_excess_return,abs_diff,0.06603364435599372
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.05854029290986151
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.20270599100645081
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.0552992122965964
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,0-4 vs 10-14,mean_q,val_excess_return,abs_diff,0.02962216193333097
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.03404085875441387
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.18103911283293228
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.0718874472806279
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,5-9 vs 10-14,mean_q,val_excess_return,abs_diff,0.09565580628932469
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.025226272876467726
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.07688278228474243
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.08822927438114003
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,5-14 vs 0-4,mean_q,val_excess_return,abs_diff,0.012190921657621775
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.06172076777618359
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.13513732733763387
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.0847911063848162
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,mean of disjoint 5-seed pairs,mean_q,val_excess_return,abs_diff,0.06377053752621646
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.05691285596819173
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.06622744435255712
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.04201530102514306
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,0-4 vs 5-9,vote,val_excess_return,abs_diff,0.017109963136502815
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.1742531818804759
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.0378230129326208
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.01969794828002336
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,0-4 vs 10-14,vote,val_excess_return,abs_diff,0.07725804769770668
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.11734032591228416
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.10405045728517792
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.06171324930516642
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,5-9 vs 10-14,vote,val_excess_return,abs_diff,0.0943680108342095
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.0664628912486328
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.046865597688183436
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.015511710094113562
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,5-14 vs 0-4,vote,val_excess_return,abs_diff,0.011703001218187644
+dqn_dueling_gamma0999_rdd,1,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.11616878792031726
+dqn_dueling_gamma0999_rdd,2,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.06936697152345195
+dqn_dueling_gamma0999_rdd,3,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.041142166203444276
+dqn_dueling_gamma0999_rdd,mean,ensemble_diff,mean of disjoint 5-seed pairs,vote,val_excess_return,abs_diff,0.06291200722280633
