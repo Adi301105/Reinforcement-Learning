@@ -12,6 +12,9 @@
   every wf3 fold config (src.sweep / src.folds), the resolved run config.yaml (src.train.resolve_config),
   and the train / val envs those build (incl. span_compare's val replay env): features within +-clip,
   equal to the unclipped z-scores clipped, and the observations bounded;
+- W11 (results/hypotheses.md): the 3 reward configs (W11_CHILDREN) differ from dqn_dueling_gamma0999 only
+  in env.reward, a key of src.envs.REWARDS, and keep it through the wf3 fold configs (src.sweep) and the
+  resolved run config.yaml (src.train.resolve_config); the short training below covers each reward;
 - parents exist, names are unique and match the file names, no config reaches the eval period;
 - every config is accepted by DQNConfig.from_cfg and its env settings by make_env + train_dqn
   (offline: splits._load_raw is monkeypatched with synthetic hourly OHLCV covering every config's
@@ -323,3 +326,46 @@ def test_w10_clip_reaches_fold_configs_run_config_and_envs(long_loader, tmp_path
         assert splits.get_splits(resolved)["train"].attrs["norm_stats"] == \
             splits.get_splits(unclipped)["train"].attrs["norm_stats"]
     assert all(end <= EVAL_START for _, end in long_loader.calls)
+
+
+# --- W11: the training reward (env.reward), one change each vs dqn_dueling_gamma0999 -------------------
+
+# W11: {config: its env.reward}; parent dqn_dueling_gamma0999 (reward log_return), group reward
+W11_CHILDREN = {
+    f"{G}_rexcess": "excess_log_return",
+    f"{G}_rtrade": "log_return_trade_penalty",
+    f"{G}_rdd": "log_return_drawdown_penalty",
+}
+
+
+def test_w11_configs_exist():
+    assert {n for n, c in CONFIGS.items() if c.get("group") == "reward"} == set(W11_CHILDREN)
+    assert CONFIGS[G]["env"]["reward"] == "log_return"
+
+
+@pytest.mark.parametrize("name", sorted(W11_CHILDREN))
+def test_w11_child_changes_only_the_reward(name):
+    from src.envs import REWARDS
+
+    cfg = CONFIGS[name]
+    assert cfg["parent"] == G and cfg["group"] == "reward"
+    assert isinstance(cfg["change"], str) and cfg["change"]
+    parent, child = leaves(CONFIGS[G]), leaves(cfg)
+    assert set(parent) == set(child), f"{name}: different keys {set(parent) ^ set(child)}"
+    other = {k for k in child if parent[k] != child[k] and k[0] not in IDENTITY_KEYS}
+    assert other == {("env", "reward")}, f"{name} changes {sorted(other)} vs {G} (must be exactly env.reward)"
+    assert child[("env", "reward")] == W11_CHILDREN[name] and W11_CHILDREN[name] in REWARDS
+    assert child[("seeds",)] == [0, 1, 2, 3, 4]
+
+
+@pytest.mark.parametrize("name", sorted(W11_CHILDREN))
+def test_w11_reward_reaches_fold_configs_and_run_config(tmp_path, name):
+    cfg = CONFIGS[name]
+    derived = sweep.expand_fold_configs([(ROOT / "configs" / f"{name}.yaml", cfg)], WF3, out=tmp_path)
+    assert len(derived) == len(WF3["folds"])
+    sweep.write_fold_configs(derived)   # the config_fold.yaml files the fold jobs train from
+    for k, (path, fold_cfg) in enumerate(derived, start=1):
+        assert fold_cfg["env"]["reward"] == W11_CHILDREN[name] and fold_cfg["fold"] == k
+        assert yaml.safe_load(Path(path).read_text())["env"]["reward"] == W11_CHILDREN[name]
+        resolved = yaml.safe_load(yaml.safe_dump(resolve_config(fold_cfg, 0, tmp_path / f"fold{k}" / "seed0")))
+        assert resolved["env"]["reward"] == W11_CHILDREN[name]

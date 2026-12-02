@@ -4,7 +4,11 @@ W9 report (--report w9): verdict rule, train − val gap from summary.json, equa
 response; --no-dose-response for the W8 report.
 W10 report (--report w10 --pairs CHILD:PARENT ...): verdict rule (better / worse / inconclusive /
 undecided, ties), per-feature-set and overall verdicts, controls, candidacy bar, common val span, and an
-end-to-end run on tiny fold runs with two parents, a control and a synthetic `time` feature set."""
+end-to-end run on tiny fold runs with two parents, a control and a synthetic `time` feature set.
+W11 report (--report w11 --pairs CHILD:PARENT ...): the factor is env.reward (FACTORS); per-reward and
+overall verdicts, strict candidacy (better AND the always-flat bar), the reported short share / trades /
+max drawdown (equal to summary.json's), the CSV, the CLI; end-to-end on tiny fold runs with two rewards
+and a control."""
 
 from __future__ import annotations
 
@@ -203,7 +207,7 @@ def test_w9_report_rejects_unequal_spans_and_w8_default_unchanged(w9_root):
     with pytest.raises(ValueError, match="equal val spans"):
         sc.build(root, "par", ["win"], seeds=(0, 1), sets=((0, 1),), report="w9")
     with pytest.raises(ValueError, match="unknown report"):
-        sc.build(root, "par", ["win"], seeds=(0, 1), sets=((0, 1),), report="w11")
+        sc.build(root, "par", ["win"], seeds=(0, 1), sets=((0, 1),), report="w12")
     # W8 default: dose response with 2 children, no W9 columns; --no-dose-response drops only that section
     md, csv, results = sc.build(root, "par", ["drop", "win"], seeds=(0, 1), sets=((0, 1),))
     assert [t for t, _ in results][-1] == "Dose response (win vs drop)" and len(results) == 3
@@ -253,7 +257,7 @@ def test_w10_verdict_rule(c, verdict):
 
 
 def _comp(child, parent, cfs, pfs, verdict):
-    return {"child": child, "parent": parent, "child_fs": cfs, "parent_fs": pfs, "verdict": verdict}
+    return {"child": child, "parent": parent, "child_factor": cfs, "parent_factor": pfs, "verdict": verdict}
 
 
 def test_w10_feature_set_and_overall_verdicts():
@@ -268,7 +272,7 @@ def test_w10_feature_set_and_overall_verdicts():
         _comp("drop_time", "drop", "time", "default", "inconclusive"),
     ]
     assert [sc.is_control(c) for c in comps] == [True, False, False, False, True, False, False, False]
-    fsv = sc.w10_feature_set_verdicts(comps)
+    fsv = sc.factor_verdicts(comps)
     assert list(fsv) == ["returns_vol", "technical", "time"]
     assert [c["child"] for c in fsv["returns_vol"]["comparisons"]] == ["rv", "drop_rv"]
     assert {k: d["verdict"] for k, d in fsv.items()} == {
@@ -276,15 +280,15 @@ def test_w10_feature_set_and_overall_verdicts():
     assert sc.w10_overall(fsv) == "supported"
     # none supported -> not supported; an undecided comparison (and no worse) -> undecided
     comps[1]["verdict"] = "inconclusive"
-    assert sc.w10_overall(sc.w10_feature_set_verdicts(comps)) == "not supported"
+    assert sc.w10_overall(sc.factor_verdicts(comps)) == "not supported"
     comps[3]["verdict"] = "undecided (incomplete)"
-    fsv = sc.w10_feature_set_verdicts(comps)
+    fsv = sc.factor_verdicts(comps)
     assert fsv["time"]["verdict"] == "undecided (incomplete)" and sc.w10_overall(fsv) == "undecided (incomplete)"
     comps[7]["verdict"] = "worse"   # worse settles it even with an undecided comparison
-    assert sc.w10_feature_set_verdicts(comps)["time"]["verdict"] == "not supported"
+    assert sc.factor_verdicts(comps)["time"]["verdict"] == "not supported"
     comps[3]["verdict"], comps[7]["verdict"] = "better", "undecided (incomplete)"   # better + undecided
-    assert sc.w10_feature_set_verdicts(comps)["time"]["verdict"] == "undecided (incomplete)"
-    assert sc.w10_feature_set_verdicts(comps[:1] + comps[4:5]) == {}   # only controls
+    assert sc.factor_verdicts(comps)["time"]["verdict"] == "undecided (incomplete)"
+    assert sc.factor_verdicts(comps[:1] + comps[4:5]) == {}   # only controls
     assert sc.w10_overall({}) == "not supported"
 
 
@@ -358,8 +362,8 @@ def test_w10_report_end_to_end(w10_root):
     md, csv, results = sc.build(root, None, None, seeds=(0, 1), sets=((0, 1),), report="w10", pairs=W10_PAIRS)
     assert [t for t, _ in results] == ["ctl vs par", "tm vs par", "tmd vs ctl"]
     res = {t: r for t, r in results}
-    assert (res["ctl vs par"]["a_fs"], res["ctl vs par"]["b_fs"]) == ("default", "default")
-    assert (res["tm vs par"]["a_fs"], res["tmd vs ctl"]["a_fs"], res["tmd vs ctl"]["b_fs"]) == ("time", "time", "default")
+    assert (res["ctl vs par"]["a_factor"], res["ctl vs par"]["b_factor"]) == ("default", "default")
+    assert (res["tm vs par"]["a_factor"], res["tmd vs ctl"]["a_factor"], res["tmd vs ctl"]["b_factor"]) == ("time", "time", "default")
     # the time feature set really changed the observation (9 features + 2) and the span did not move
     assert sc.Histories(root).single(1, "tm", 0) is not None
     starts = {r["spans"]["span_start"].iloc[0] for r in res.values()}
@@ -373,9 +377,9 @@ def test_w10_report_end_to_end(w10_root):
         assert v["need_wins"] == 3 and v["need_sets"] == 1
         verdicts[t] = v["verdict"]
         assert f"**Verdict: {v['verdict']}**" in md
-    comps = [{"child": r["a"], "parent": r["b"], "child_fs": r["a_fs"], "parent_fs": r["b_fs"],
+    comps = [{"child": r["a"], "parent": r["b"], "child_factor": r["a_factor"], "parent_factor": r["b_factor"],
               "verdict": verdicts[t]} for t, r in results]
-    fsv = sc.w10_feature_set_verdicts(comps)
+    fsv = sc.factor_verdicts(comps)
     assert list(fsv) == ["time"] and len(fsv["time"]["comparisons"]) == 2   # the control is excluded
     assert f"| `time` | `tm` vs `par`: {verdicts['tm vs par']}; `tmd` vs `ctl`: {verdicts['tmd vs ctl']} | " \
            f"{fsv['time']['verdict']} |" in md
@@ -427,3 +431,155 @@ def test_w10_incomplete_and_cli(w10_root, tmp_path, capsys):
         with pytest.raises(SystemExit):
             sc.main(["--root", str(root), "--seeds", "0", "1"] + bad)
     capsys.readouterr()
+
+
+# --- W11 report -------------------------------------------------------------------------------
+
+def test_w11_short_share():
+    assert sc.short_share({"-1": 0.4, "0": 0.1, "0.5": 0.2, "2": 0.3}) == pytest.approx(0.4)
+    assert sc.short_share({"-1": 0.25, "-0.5": 0.25, "1": 0.5}) == pytest.approx(0.5)
+    assert sc.short_share({"0": 1.0}) == 0.0 and sc.short_share({}) == 0.0
+
+
+def _rc(child, parent, cr, pr, verdict, vote_a, flat=(0.01, 0.03)):
+    """A W11 comparison whose vote rows have fold-mean excess vote_a; always-flat fold mean = mean(flat)."""
+    spans = pd.DataFrame({"fold": [1, 2], "span_start": [pd.Timestamp("2026-01-01")] * 2,
+                          "scored_hours": [100, 100], "always_flat": list(flat)})
+    res = {"spans": spans, "sets": tuple((i,) for i in range(len(vote_a)))}
+    return {"child": child, "parent": parent, "child_factor": cr, "parent_factor": pr, "verdict": verdict,
+            "res": res, "c": {"ensembles": {"vote": {"rows": [{"a": x} for x in vote_a]}}}}
+
+
+def test_w11_reward_verdicts_and_candidacy():
+    good = (0.03, 0.05, 0.021, 0.0)            # 3 of 4 beat the always-flat fold mean 0.02
+    comps = [_rc("rex", "par", "excess_log_return", "log_return", "better", good),
+             _rc("rtr", "par", "log_return_trade_penalty", "log_return", "better", (0.03, 0.02, 0.0, 0.05)),
+             _rc("rdd", "par", "log_return_drawdown_penalty", "log_return", "inconclusive", good),
+             _rc("ctl", "par", "log_return", "log_return", "better", good)]   # control
+    rv = sc.factor_verdicts(comps)
+    assert {r: d["verdict"] for r, d in rv.items()} == {
+        "excess_log_return": "supported", "log_return_trade_penalty": "supported",
+        "log_return_drawdown_penalty": "not supported"}
+    assert sc.w10_overall(rv) == "supported"
+    cands = [sc.w11_candidate(c) for c in comps]
+    assert [(x["beats"], x["met"], x["candidate"]) for x in cands] == [
+        (3, True, True),      # better and bar met
+        (2, False, False),    # better, but 0.02 ties always-flat: only 2 of 4
+        (3, True, False),     # bar met, but not better
+        (3, True, False)]     # a control is never a candidate
+    comps[0]["res"]["sets"] = comps[0]["res"]["sets"][:3] + ((3,), (4,))   # a vote set missing: incomplete
+    comps[0]["c"]["ensembles"]["vote"]["rows"].append({"a": math.nan})
+    assert not sc.w11_candidate(comps[0])["candidate"]
+    for v, overall in (("worse", "not supported"), ("inconclusive", "not supported"),
+                       ("undecided (incomplete)", "undecided (incomplete)")):
+        rv = sc.factor_verdicts([_rc("rex", "par", "excess_log_return", "log_return", v, good)])
+        assert rv["excess_log_return"]["verdict"] == overall and sc.w10_overall(rv) == overall
+
+
+def test_w11_config_factor_reads_env_reward(tmp_path):
+    d = tmp_path / "fold1" / "cfg" / "seed0"
+    d.mkdir(parents=True)
+    (d / "config.yaml").write_text(yaml.safe_dump({"env": {"reward": "excess_log_return"}, "data": {}}))
+    key, default = sc.FACTORS["w11"]["key"], sc.FACTORS["w11"]["default"]
+    assert sc.config_factor(tmp_path, "cfg", [1], [0], key, default) == "excess_log_return"
+    assert sc.config_feature_set(tmp_path, "cfg", [1], [0]) == "default"
+    (d / "config.yaml").write_text(yaml.safe_dump({"env": {}}))   # no reward: an error, not a silent default
+    with pytest.raises(ValueError, match="one env.reward"):
+        sc.config_factor(tmp_path, "cfg", [1], [0], key, default)
+
+
+@pytest.fixture
+def w11_root(long_loader, tmp_path):  # noqa: F811
+    """Tiny fold runs: par (log_return) -> rex (excess_log_return), rtr (log_return_trade_penalty), ctl
+    (dropout, same reward: control). Vote ensembles s0-1."""
+    root = tmp_path / "wft"
+    fs = tiny_fold_set()
+    par, rex, rtr, ctl = (tiny_cfg(n) for n in ("par", "rex", "rtr", "ctl"))
+    rex["env"]["reward"], rtr["env"]["reward"] = "excess_log_return", "log_return_trade_penalty"
+    ctl["agent"]["dropout"] = 0.2
+    for k in (1, 2):
+        for cfg in (par, rex, rtr, ctl):
+            for seed in (0, 1):
+                assert train.run(folds.derive_fold_config(cfg, fs, k), seed, out=root / f"fold{k}",
+                                 verbose=False)["status"] == "ok"
+            ensemble_eval.evaluate_config(root / f"fold{k}" / cfg["name"], "final", verbose=False,
+                                          seeds=[0, 1], mode="vote")
+    return root
+
+
+W11_PAIRS = [("rex", "par"), ("rtr", "par"), ("ctl", "par")]
+
+
+def _stored_mean(root, config, key, fn=lambda x: x):
+    return float(np.mean([fn(json.loads((root / f"fold{k}" / config / f"seed{s}" / "summary.json").read_text())[key])
+                          for k in (1, 2) for s in (0, 1)]))
+
+
+def test_w11_report_end_to_end(w11_root):
+    root = w11_root
+    assert tiny_cfg("x")["env"]["reward"] == "log_return"
+    md, csv, results = sc.build(root, None, None, seeds=(0, 1), sets=((0, 1),), report="w11", pairs=W11_PAIRS)
+    res = dict(results)
+    assert (res["rex vs par"]["a_factor"], res["rex vs par"]["b_factor"]) == ("excess_log_return", "log_return")
+    assert res["rtr vs par"]["a_factor"] == "log_return_trade_penalty"
+    assert res["ctl vs par"]["a_factor"] == res["ctl vs par"]["b_factor"] == "log_return"
+    comps = []
+    for t, r in results:
+        c = sc.criteria(r)
+        v = sc.w10_verdict(c, 1)
+        assert c["pairs"] == 4 and v["complete"] and f"**Verdict: {v['verdict']}**" in md
+        comps.append({"child": r["a"], "parent": r["b"], "child_factor": r["a_factor"],
+                      "parent_factor": r["b_factor"], "verdict": v["verdict"], "res": r, "c": c})
+        # reported, not criteria: the means equal summary.json's final val numbers
+        for key, cfg in (("a", r["a"]), ("b", r["b"])):
+            assert c[f"{key}_short"] == pytest.approx(
+                _stored_mean(root, cfg, "final_val_action_dist", lambda d: d.get("-1", 0.0)), rel=1e-12)
+            assert c[f"{key}_mdd"] == pytest.approx(_stored_mean(root, cfg, "final_val_max_drawdown"), rel=1e-12)
+            assert c[f"{key}_trades"] == pytest.approx(_stored_mean(root, cfg, "final_val_n_trades"), rel=1e-12)
+        assert f"share of hours short (position < 0) A {sc._share(c['a_short'])}" in md
+        assert f"| `{r['a']}` | `{r['b']}` | {sc._share(c['a_short'])} vs {sc._share(c['b_short'])} | " \
+               f"{sc._num(c['a_trades'], '{:.1f}')} vs {sc._num(c['b_trades'], '{:.1f}')} | " \
+               f"{sc._share(c['a_mdd'])} vs {sc._share(c['b_mdd'])} |" in md
+    rv = sc.factor_verdicts(comps)
+    assert list(rv) == ["excess_log_return", "log_return_trade_penalty"]   # the control is excluded
+    for r, d in rv.items():
+        assert d["verdict"] == ("supported" if d["comparisons"][0]["verdict"] == "better" else
+                                "not supported")
+        assert f"| `{r}` | `{d['comparisons'][0]['child']}` vs `par`: {d['comparisons'][0]['verdict']} | " \
+               f"{d['verdict']} |" in md
+    assert f"W11 overall (supported if at least one reward is supported): **{sc.w10_overall(rv)}**" in md
+    for comp in comps[:2]:
+        cand = sc.w11_candidate(comp)
+        assert f"| `{comp['child']}` | `{comp['child_factor']}` | {comp['verdict']} | {sc._pct(cand['flat'])} | " \
+               f"{cand['beats']}/{cand['n']} of 1 |" in md
+    assert md.startswith("# W11 training reward") and "W10" not in md and "feature set" not in md
+    assert "control (both `log_return`)" in md and "not part of the W11 verdict" in md
+    assert "reward `excess_log_return` (parent `log_return`)" in md and "| `ctl` | `log_return` |" not in md
+    assert "Vote ensembles per fold" in md and "Parent against the child" in md
+    # CSV: W10's layout with reward instead of feature_set, plus short_share
+    assert "cut" not in csv.columns and "feature_set" not in csv.columns
+    assert {"role", "reward", "control", "short_share", "n_trades", "max_drawdown"} <= set(csv.columns)
+    sub = csv[(csv["comparison"] == "rex vs par") & (csv["kind"] == "single")]
+    assert set(zip(sub["config"], sub["role"], sub["reward"])) == {("rex", "child", "excess_log_return"),
+                                                                  ("par", "parent", "log_return")}
+    assert csv[csv["comparison"] == "ctl vs par"]["control"].all() and not sub["control"].any()
+    assert sub["short_share"].between(0, 1).all() and csv["short_share"].notna().all()
+    # the W10 report on the same runs: all comparisons are feature-set controls, no short_share
+    md10, csv10, _ = sc.build(root, None, None, seeds=(0, 1), sets=((0, 1),), report="w10", pairs=W11_PAIRS)
+    assert md10.startswith("# W10") and "short_share" not in csv10.columns and "Share short" not in md10
+
+
+def test_w11_action_dist_checked_and_cli(w11_root, tmp_path):
+    root = w11_root
+    out, csv = tmp_path / "w11.md", tmp_path / "w11.csv"
+    args = ["--root", str(root), "--seeds", "0", "1", "--report", "w11", "--out", str(out), "--csv", str(csv),
+            "--pairs"] + [f"{a}:{b}" for a, b in W11_PAIRS]
+    assert sc.main(args) == 0
+    assert out.read_text().startswith("# W11 training reward") and "short_share" in pd.read_csv(csv).columns
+    with pytest.raises(SystemExit):
+        sc.main(["--root", str(root), "--seeds", "0", "1", "--report", "w11", "--parent", "par", "--children", "rex"])
+    sdir = root / "fold1" / "rex" / "seed0"
+    summary = json.loads((sdir / "summary.json").read_text())
+    (sdir / "summary.json").write_text(json.dumps({**summary, "final_val_action_dist": {"0": 1.0}}))
+    with pytest.raises(ValueError, match="action_dist"):
+        sc.build(root, None, None, seeds=(0, 1), sets=((0, 1),), report="w11", pairs=W11_PAIRS)
