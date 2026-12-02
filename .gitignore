@@ -1,6 +1,9 @@
 # Data, training runs and env renders (generated locally)
 /data/
-/runs/
+/runs/*
+# Exception: the baseline run is committed for the baseline analysis (#2), without model weights
+!/runs/dqn_baseline/
+/runs/dqn_baseline/**/model*.pt
 render_logs/
 
 # Python
