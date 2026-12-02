@@ -7,6 +7,8 @@ the signatures. Only the environment's default reward ("log_return") is offered.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import gym_trading_env  # noqa: F401  (registers "TradingEnv")
 import gymnasium as gym
 import pandas as pd
@@ -18,6 +20,14 @@ from src.splits import feature_names, get_splits, load_norm_stats
 REWARDS = {"log_return": basic_reward_function}
 
 SPLITS = ("train", "val", "eval")
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def resolve_normalizer_path(path) -> Path:
+    """A relative normalizer_path is relative to the repo root (as train.py writes it for run
+    directories inside the repo), not to the current working directory; absolute paths are kept."""
+    path = Path(path)
+    return path if path.is_absolute() else REPO_ROOT / path
 
 
 def prepare_env_data(frame):
@@ -35,7 +45,8 @@ def _eval_frame(cfg) -> pd.DataFrame:
     """Eval split; if normalize, z-scored with the train-fitted stats from cfg["data"]["normalizer_path"].
 
     The stats come from the saved normalizer.json of the training run, never from
-    stats recomputed in this process (df.attrs).
+    stats recomputed in this process (df.attrs). A relative normalizer_path is resolved
+    against the repo root, not the CWD.
     """
     data_cfg = cfg["data"]
     if not data_cfg.get("normalize", False):
@@ -45,6 +56,7 @@ def _eval_frame(cfg) -> pd.DataFrame:
         raise ValueError("cfg.data.normalize is true but cfg.data.normalizer_path is missing: the eval env "
                          "must be normalised with the train-fitted normalizer.json of the training run")
     names = feature_names(cfg)
+    path = resolve_normalizer_path(path)
     stats = load_norm_stats(path)
     for key in ("mean", "std"):
         if set(stats[key]) != set(names):

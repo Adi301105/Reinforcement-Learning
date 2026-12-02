@@ -25,6 +25,7 @@ import dataclasses
 import math
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable
 
 import numpy as np
@@ -36,6 +37,7 @@ from src.utils import get_device, relax_warnings
 
 # cfg["agent"] keys that belong to later tasks: accepted, but only their vanilla values work.
 _FUTURE_KEYS = ("algo", "double", "dueling", "n_step")
+CHECKPOINT_FORMAT = 1
 
 
 @dataclass
@@ -196,6 +198,11 @@ class DQNAgent:
         x = torch.as_tensor(np.asarray(obs, np.float32).reshape(1, -1), device=self.device)
         return int(self.q(x).argmax(dim=1).item())
 
+    def choose_action_eval(self, state) -> int:
+        """Greedy action (an index into cfg.env.positions) for evaluation: argmax Q, no
+        exploration, no RNG. `state` is the raw observation the env returns."""
+        return self.greedy_action(state)
+
     def act(self, obs, explore: bool) -> int:
         """epsilon-greedy if explore (coin flip and random action from self.rng), else argmax Q."""
         if explore and self.rng.random() < self.epsilon():
@@ -225,6 +232,40 @@ class DQNAgent:
         self.num_updates += 1
         return {"loss": float(loss.item()), "q_mean": float(q_taken.detach().mean().item())}
 
+    # --- checkpoints ------------------------------------------------------------------------
+    def save(self, path) -> None:
+        """Write the online Q-network weights + DQNConfig + obs_dim + n_actions (+ step counters)
+        with torch.save. Replay buffer, optimizer and target network are not saved: a loaded
+        agent is for evaluation (choose_action_eval), not for resuming training."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        torch.save({
+            "format": CHECKPOINT_FORMAT,
+            "algo": "dqn",
+            "config": dataclasses.asdict(self.cfg),
+            "obs_dim": self.obs_dim,
+            "n_actions": self.n_actions,
+            "num_steps": self.num_steps,
+            "num_updates": self.num_updates,
+            "q_state_dict": {k: v.detach().cpu().clone() for k, v in self.q.state_dict().items()},
+        }, path)
+
+    @classmethod
+    def load(cls, path, device: str = "cpu") -> "DQNAgent":
+        """Rebuild an agent from save(): identical greedy actions. The target network is set
+        to the online weights. Does not touch the global torch RNG (network init is forked)."""
+        ckpt = torch.load(Path(path), map_location="cpu", weights_only=True)
+        if ckpt.get("format") != CHECKPOINT_FORMAT or ckpt.get("algo") != "dqn":
+            raise ValueError(f"{path}: not a DQN checkpoint (format {ckpt.get('format')!r}, "
+                             f"algo {ckpt.get('algo')!r})")
+        cfg = DQNConfig(**{**ckpt["config"], "device": device})
+        with torch.random.fork_rng(devices=[]):
+            agent = cls(ckpt["obs_dim"], ckpt["n_actions"], cfg)
+        agent.q.load_state_dict(ckpt["q_state_dict"])
+        agent.sync_target()
+        agent.num_steps, agent.num_updates = int(ckpt["num_steps"]), int(ckpt["num_updates"])
+        return agent
+
     def sync_target(self) -> None:
         self.q_target.load_state_dict(self.q.state_dict())
 
@@ -246,7 +287,7 @@ class DQNAgent:
 def train_dqn(agent: DQNAgent, env, total_steps: int, *, seed: int, log_every: int = 1000,
               eval_fn: Callable[[DQNAgent], dict] | None = None, eval_every: int | None = None,
               on_eval: Callable[[int, dict, DQNAgent], Any] | None = None,
-              verbose: bool = False) -> dict[str, Any]:
+              verbose: bool = False, stop_on_nonfinite: bool = False) -> dict[str, Any]:
     """Generic DQN training loop over `total_steps` env steps.
 
     The first reset is env.reset(seed=seed); later resets pass no seed. Their randomness then
@@ -261,7 +302,11 @@ def train_dqn(agent: DQNAgent, env, total_steps: int, *, seed: int, log_every: i
     agent) is then called (e.g. best-checkpointing). Call set_seed(seed) and
     torch.set_num_threads(1) before this (entrypoint's job).
 
-    Returns {"episodes": [...], "train": [...], "evals": [...], "wall_time_s": float}:
+    stop_on_nonfinite: stop as soon as a gradient step returns a non-finite loss or mean Q
+    (divergence); logs["stopped"] then holds {"step", "reason"} and logs["steps_done"] is the step it stopped at.
+
+    Returns {"episodes": [...], "train": [...], "evals": [...], "wall_time_s": float,
+             "steps_done": int, "stopped": dict | None}:
       episodes: step, episode, episode_return, episode_length, epsilon, loss, q_mean
                 (loss / q_mean = mean over the gradient steps taken during that episode, NaN if none)
       train:    every log_every env steps: step, epsilon, loss, q_mean (means since the last row),
@@ -274,7 +319,9 @@ def train_dqn(agent: DQNAgent, env, total_steps: int, *, seed: int, log_every: i
     ep_return, ep_len, episode = 0.0, 0, 0
     ep_loss, ep_q = [], []
     win_loss, win_q = [], []
+    logs["stopped"] = None
     t0 = t_last = time.perf_counter()
+    step = 0
 
     for step in range(1, total_steps + 1):
         action = agent.act(obs, explore=True)
@@ -283,6 +330,10 @@ def train_dqn(agent: DQNAgent, env, total_steps: int, *, seed: int, log_every: i
         if stats is not None:
             ep_loss.append(stats["loss"]); ep_q.append(stats["q_mean"])
             win_loss.append(stats["loss"]); win_q.append(stats["q_mean"])
+            if stop_on_nonfinite and not (math.isfinite(stats["loss"]) and math.isfinite(stats["q_mean"])):
+                logs["stopped"] = {"step": step, "reason": f"non-finite loss/Q at env step {step}: "
+                                                         f"loss={stats['loss']}, q_mean={stats['q_mean']}"}
+                break
         ep_return += float(reward)
         ep_len += 1
         obs = next_obs
@@ -314,6 +365,7 @@ def train_dqn(agent: DQNAgent, env, total_steps: int, *, seed: int, log_every: i
                 on_eval(step, result, agent)
 
     logs["wall_time_s"] = time.perf_counter() - t0
+    logs["steps_done"] = step
     return logs
 
 

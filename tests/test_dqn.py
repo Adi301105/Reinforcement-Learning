@@ -207,3 +207,47 @@ def test_smoke_train_dqn_on_trading_env(loader):
     assert len(losses) >= 5 and all(math.isfinite(x) for x in losses)
     assert all(math.isfinite(r["q_mean"]) for r in logs["train"][1:])
     assert len(logs["episodes"]) >= 1  # the ~480-step train split ends (truncated) at least once
+
+
+# --- choose_action_eval / save / load ---------------------------------------------------------
+
+def test_choose_action_eval_is_greedy_and_uses_no_rng():
+    agent = make_agent(obs_dim=7, n_actions=5)
+    obs = np.random.default_rng(0).normal(size=(50, 7)).astype(np.float32)
+    rng_state = agent.rng.bit_generator.state
+    torch_state, np_state = torch.get_rng_state(), np.random.get_state()
+    with torch.no_grad():
+        expected = agent.q(torch.as_tensor(obs)).argmax(dim=1).tolist()
+    got = [agent.choose_action_eval(o) for o in obs]
+    assert got == expected and all(type(a) is int for a in got)
+    assert agent.rng.bit_generator.state == rng_state  # no exploration draw
+    assert torch.equal(torch.get_rng_state(), torch_state)
+    assert np.random.get_state()[1].tolist() == np_state[1].tolist()
+    # raw float64 observation (as TradingEnv returns float32/float64 arrays) works too
+    assert agent.choose_action_eval(obs[0].astype(np.float64)) == expected[0]
+
+
+def test_save_load_roundtrip(tmp_path):
+    agent = make_agent(obs_dim=7, n_actions=5, learning_starts=0, batch_size=4)
+    rng = np.random.default_rng(1)
+    for _ in range(30):  # move the weights away from their init
+        agent.observe(rng.normal(size=7), int(rng.integers(5)), float(rng.normal()), rng.normal(size=7), False)
+    path = tmp_path / "sub" / "model.pt"
+    agent.save(path)
+    torch_state = torch.get_rng_state()
+    loaded = DQNAgent.load(path)
+    assert torch.equal(torch.get_rng_state(), torch_state)  # load does not consume the global RNG
+    assert loaded.cfg == agent.cfg
+    assert (loaded.obs_dim, loaded.n_actions) == (7, 5)
+    assert loaded.num_steps == agent.num_steps and loaded.num_updates == agent.num_updates
+    assert same_weights(loaded.q, agent.q) and same_weights(loaded.q_target, agent.q)
+    obs = rng.normal(size=(200, 7)).astype(np.float32)
+    assert [loaded.choose_action_eval(o) for o in obs] == [agent.choose_action_eval(o) for o in obs]
+    assert len(set(agent.choose_action_eval(o) for o in obs)) > 1  # non-trivial comparison
+
+
+def test_load_rejects_non_dqn_checkpoint(tmp_path):
+    path = tmp_path / "x.pt"
+    torch.save({"format": 99}, path)
+    with pytest.raises(ValueError, match="not a DQN checkpoint"):
+        DQNAgent.load(path)
