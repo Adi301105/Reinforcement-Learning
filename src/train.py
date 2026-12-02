@@ -119,9 +119,7 @@ def resolve_config(cfg: dict, seed: int, run_dir: Path) -> dict:
     dqn = DQNConfig.from_cfg(cfg, seed=seed)  # validates cfg.agent
     agent_in = cfg.get("agent", {})
     fields = {k: v for k, v in dataclasses.asdict(dqn).items() if k not in ("device", "seed")}
-    cfg["agent"] = {"algo": "dqn", "double": bool(agent_in.get("double", False)),
-                    "dueling": bool(agent_in.get("dueling", False)), "n_step": int(agent_in.get("n_step", 1)),
-                    **fields}
+    cfg["agent"] = {"algo": "dqn", "n_step": int(agent_in.get("n_step", 1)), **fields}  # incl. double, dueling
     train.update(total_steps=total_steps, eval_every=eval_every, log_every=log_every,
                  device=dqn.device, select_metric=select)
     cfg["seed"] = int(seed)

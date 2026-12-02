@@ -9,7 +9,9 @@ import pytest
 import torch
 
 from src import envs, splits
-from src.agents.dqn import DQNAgent, DQNConfig, ReplayBuffer, dqn_targets, train_dqn
+from src.agents import dqn as dqn_mod
+from src.agents.dqn import (DQNAgent, DQNConfig, DuelingQNetwork, QNetwork, ReplayBuffer, double_dqn_targets,
+                            dqn_targets, train_dqn)
 from src.utils import set_seed
 from tests.test_stubs import FakeLoader, small_cfg, synthetic_ohlcv
 
@@ -148,10 +150,21 @@ def test_exploration_never_uses_action_space_sample(monkeypatch):
 
 # --- config -----------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("flags", [{"double": True}, {"dueling": True}, {"n_step": 3}])
-def test_future_flags_not_implemented(flags):
+def test_n_step_not_implemented():
     with pytest.raises(NotImplementedError):
-        DQNConfig.from_cfg({"agent": {"algo": "dqn", "double": False, "dueling": False, "n_step": 1, **flags}})
+        DQNConfig.from_cfg({"agent": {"algo": "dqn", "double": False, "dueling": False, "n_step": 3}})
+
+
+@pytest.mark.parametrize("double", [False, True])
+@pytest.mark.parametrize("dueling", [False, True])
+def test_flags_parsed_independently(double, dueling):
+    c = DQNConfig.from_cfg({"agent": {"algo": "dqn", "double": double, "dueling": dueling, "n_step": 1}})
+    assert (c.double, c.dueling) == (double, dueling)
+
+
+def test_flags_must_be_bool():
+    with pytest.raises(ValueError, match="true or false"):
+        DQNConfig.from_cfg({"agent": {"double": "yes"}})
 
 
 @pytest.mark.parametrize("bad", [
@@ -251,3 +264,152 @@ def test_load_rejects_non_dqn_checkpoint(tmp_path):
     torch.save({"format": 99}, path)
     with pytest.raises(ValueError, match="not a DQN checkpoint"):
         DQNAgent.load(path)
+
+
+
+# --- Double DQN / Dueling head -----------------------------------------------------------------
+
+def test_double_dqn_target_hand_computed():
+    reward = torch.tensor([1.0, 0.0, 2.0])
+    terminated = torch.tensor([0.0, 0.0, 1.0])
+    next_q_online = torch.tensor([[1.0, 3.0], [5.0, 2.0], [0.0, 1.0]])  # argmax: 1, 0, 1
+    next_q_target = torch.tensor([[10.0, 4.0], [7.0, 8.0], [9.0, 9.0]])  # argmax: 0, 1, (any)
+    y = double_dqn_targets(reward, terminated, next_q_target, next_q_online, gamma=0.5)
+    assert y.tolist() == pytest.approx([1.0 + 0.5 * 4.0, 0.0 + 0.5 * 7.0, 2.0])
+    vanilla = dqn_targets(reward, terminated, next_q_target, gamma=0.5)
+    assert vanilla.tolist() == pytest.approx([6.0, 4.0, 2.0])
+    assert not torch.allclose(y[:2], vanilla[:2])
+
+
+@pytest.mark.parametrize("double", [False, True])
+def test_update_uses_the_configured_target(monkeypatch, double):
+    calls = []
+
+    def spy(name, fn):
+        def wrapped(*args, **kwargs):
+            calls.append(name)
+            return fn(*args, **kwargs)
+        return wrapped
+    monkeypatch.setattr(dqn_mod, "dqn_targets", spy("vanilla", dqn_targets))
+    monkeypatch.setattr(dqn_mod, "double_dqn_targets", spy("double", double_dqn_targets))
+    agent = make_agent(learning_starts=0, batch_size=4, double=double)
+    agent.observe(np.ones(4), 1, 1.0, np.ones(4), False)
+    assert calls == ["double" if double else "vanilla"]
+
+
+def test_dueling_forward_shape_and_identity():
+    torch.manual_seed(0)
+    net = DuelingQNetwork(7, 5, [32, 16])
+    x = torch.randn(64, 7)
+    q = net(x)
+    assert q.shape == (64, 5)
+    with torch.no_grad():
+        z = net.trunk(x)
+        v, a = net.value(z), net.advantage(z)
+        q = net(x)
+    assert v.shape == (64, 1) and a.shape == (64, 5)
+    torch.testing.assert_close(q.mean(dim=1, keepdim=True), v)          # mean_a Q = V
+    torch.testing.assert_close(q - v, a - a.mean(dim=1, keepdim=True))  # Q - V = A - mean(A)
+    assert isinstance(make_agent(dueling=True).q, DuelingQNetwork)
+    assert type(make_agent().q) is QNetwork
+
+
+def _reference_vanilla_update(agent):
+    """The vanilla DQN update exactly as written before the double/dueling flags existed."""
+    b = agent.buffer.sample(agent.cfg.batch_size)
+    obs, action = torch.as_tensor(b["obs"]), torch.as_tensor(b["action"])
+    reward, next_obs = torch.as_tensor(b["reward"]), torch.as_tensor(b["next_obs"])
+    terminated = torch.as_tensor(b["terminated"])
+    q_taken = agent.q(obs).gather(1, action.unsqueeze(1)).squeeze(1)
+    with torch.no_grad():
+        y = reward + agent.cfg.gamma * (1.0 - terminated) * agent.q_target(next_obs).max(dim=1).values
+    loss = torch.nn.functional.smooth_l1_loss(q_taken, y)
+    agent.optimizer.zero_grad()
+    loss.backward()
+    torch.nn.utils.clip_grad_norm_(agent.q.parameters(), agent.cfg.grad_clip)
+    agent.optimizer.step()
+    agent.num_updates += 1
+    return {"loss": float(loss.item()), "q_mean": float(q_taken.detach().mean().item())}
+
+
+def test_flags_off_is_bit_identical_to_reference_vanilla():
+    a = cartpole_run(5, steps=500)
+    set_seed(5)
+    env = gym.make("CartPole-v1")
+    b = make_agent(seed=5, learning_starts=100, target_update=100, eps_decay_steps=300,
+                   double=False, dueling=False)
+    b.update = lambda: _reference_vanilla_update(b)
+    train_dqn(b, env, 500, seed=5, log_every=0)
+    assert list(a.q.state_dict()) == ["net.0.weight", "net.0.bias", "net.2.weight", "net.2.bias",
+                                      "net.4.weight", "net.4.bias"]  # vanilla checkpoint layout
+    assert same_weights(a.q, b.q) and same_weights(a.q_target, b.q_target)
+    assert np.array_equal(a.buffer.action, b.buffer.action)
+
+
+@pytest.mark.parametrize("double", [False, True])
+@pytest.mark.parametrize("dueling", [False, True])
+def test_all_flag_combinations_train_on_cartpole(double, dueling):
+    set_seed(0)
+    agent = make_agent(seed=0, learning_starts=50, target_update=100, eps_decay_steps=200,
+                       double=double, dueling=dueling)
+    logs = train_dqn(agent, gym.make("CartPole-v1"), 400, seed=0, log_every=100)
+    assert agent.num_updates == 400 - 50 + 1
+    losses = [r["loss"] for r in logs["train"][1:]]
+    assert losses and all(math.isfinite(x) for x in losses)
+    assert all(math.isfinite(r["q_mean"]) for r in logs["train"][1:])
+
+
+def test_save_load_dueling_double_roundtrip(tmp_path):
+    agent = make_agent(obs_dim=7, n_actions=5, learning_starts=0, batch_size=4, double=True, dueling=True)
+    rng = np.random.default_rng(2)
+    for _ in range(30):
+        agent.observe(rng.normal(size=7), int(rng.integers(5)), float(rng.normal()), rng.normal(size=7), False)
+    agent.save(tmp_path / "m.pt")
+    loaded = DQNAgent.load(tmp_path / "m.pt")
+    assert loaded.cfg == agent.cfg and loaded.cfg.double and loaded.cfg.dueling
+    assert isinstance(loaded.q, DuelingQNetwork) and same_weights(loaded.q, agent.q)
+    obs = rng.normal(size=(200, 7)).astype(np.float32)
+    assert [loaded.choose_action_eval(o) for o in obs] == [agent.choose_action_eval(o) for o in obs]
+
+
+def test_old_checkpoint_without_flags_loads_as_vanilla(tmp_path):
+    agent = make_agent(obs_dim=7, n_actions=5)
+    agent.save(tmp_path / "new.pt")
+    ckpt = torch.load(tmp_path / "new.pt", weights_only=True)
+    del ckpt["config"]["double"], ckpt["config"]["dueling"]  # format written before the flags existed
+    torch.save(ckpt, tmp_path / "old.pt")
+    loaded = DQNAgent.load(tmp_path / "old.pt")
+    assert not loaded.cfg.double and not loaded.cfg.dueling and type(loaded.q) is QNetwork
+    obs = np.random.default_rng(3).normal(size=(100, 7)).astype(np.float32)
+    assert [loaded.choose_action_eval(o) for o in obs] == [agent.choose_action_eval(o) for o in obs]
+
+
+def test_algo_configs_change_exactly_one_flag():
+    import yaml
+    load = lambda name: yaml.safe_load(open(f"configs/{name}.yaml"))  # noqa: E731
+    base = load("dqn_baseline")
+    for name, flag, change in [("dqn_double", "double", "Double DQN"), ("dqn_dueling", "dueling", "Dueling head")]:
+        cfg = load(name)
+        assert (cfg["name"], cfg["parent"], cfg["change"], cfg["group"]) == (name, "dqn_baseline", change, "algo")
+        expected = {**base, "name": name, "parent": "dqn_baseline", "change": change, "group": "algo",
+                    "agent": {**base["agent"], flag: True}}
+        assert cfg == expected
+        assert base["agent"][flag] is False
+        DQNConfig.from_cfg(cfg)  # accepted
+
+
+@pytest.mark.parametrize("flags, label", [({}, "Vanilla DQN"), ({"double": True}, "Double DQN"),
+                                          ({"dueling": True}, "Dueling DQN"),
+                                          ({"double": True, "dueling": True}, "Double Dueling DQN")])
+def test_cartpole_plot_suptitle_names_the_algo(tmp_path, flags, label):
+    import pandas as pd
+
+    from src import sanity_cartpole as sc
+    steps = np.arange(1000, 10_001, 1000)
+    ep = pd.DataFrame({"seed": 0, "kind": "episode", "step": steps, "episode_return": steps / 50.0})
+    ev = pd.DataFrame({"seed": 0, "kind": "eval", "step": steps[4::5], "eval_mean": [200.0, 500.0]})
+    fig = sc.plot(pd.concat([ep, ev], ignore_index=True), tmp_path / "lc.png", [0],
+                  sc.algo_label({**sc.AGENT_CFG, **flags}))
+    assert fig._suptitle.get_text() == f"{label} on CartPole-v1"
+    assert [ax.get_title() for ax in fig.axes][0].startswith("Training episode return")
+    assert (tmp_path / "lc.png").exists()

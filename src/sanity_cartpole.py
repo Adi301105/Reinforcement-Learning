@@ -112,7 +112,14 @@ def _worker(args):
     return run_seed(*args)
 
 
-def plot(df, path: Path, seeds) -> None:
+def algo_label(agent_cfg: dict) -> str:
+    """"vanilla DQN", "Double DQN", "Dueling DQN" or "Double Dueling DQN"."""
+    parts = [name for flag, name in (("double", "Double"), ("dueling", "Dueling")) if agent_cfg.get(flag)]
+    return f"{' '.join(parts)} DQN" if parts else "vanilla DQN"
+
+
+def plot(df, path: Path, seeds, title: str = "vanilla DQN"):
+    """Save the learning-curve figure to path; returns the (closed) matplotlib figure."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -134,11 +141,11 @@ def plot(df, path: Path, seeds) -> None:
     axes[0].plot(grid, np.mean(curves, axis=0), color=ink, lw=2, label="mean across seeds")
     mean_eval = ev.groupby("step").eval_mean.mean()
     axes[1].plot(mean_eval.index, mean_eval.values, color=ink, lw=2, label="mean across seeds")
-    for ax, title in zip(axes, ["Training episode return (rolling mean of 20 episodes)",
+    for ax, panel_title in zip(axes, ["Training episode return (rolling mean of 20 episodes)",
                                 f"Greedy eval return (mean of {EVAL_EPISODES} episodes, every {EVAL_EVERY:,} steps)"]):
         ax.axhline(THRESHOLD, color=muted, ls="--", lw=1)
         ax.text(ax.get_xlim()[0], THRESHOLD + 8, " 450 threshold", color=muted, fontsize=8, va="bottom")
-        ax.set_title(title, fontsize=10, color=ink)
+        ax.set_title(panel_title, fontsize=10, color=ink)
         ax.set_xlabel("env steps")
         ax.grid(alpha=0.25, lw=0.6)
         for side in ("top", "right"):
@@ -146,10 +153,11 @@ def plot(df, path: Path, seeds) -> None:
         ax.legend(fontsize=8, frameon=False, loc="lower right")
     axes[0].set_ylabel("return")
     axes[0].set_ylim(0, 520)
-    fig.suptitle("Vanilla DQN on CartPole-v1", fontsize=12)
+    fig.suptitle(f"{title[0].upper()}{title[1:]} on CartPole-v1", fontsize=12)
     fig.tight_layout()
     fig.savefig(path, dpi=130)
     plt.close(fig)
+    return fig
 
 
 def main(argv=None) -> int:
@@ -180,12 +188,12 @@ def main(argv=None) -> int:
     df = pd.DataFrame([r for res in results for r in res["rows"]]).reindex(columns=cols)
     df.to_csv(args.out / "learning_curve.csv", index=False)
     if not args.no_plot:
-        plot(df, args.out / "learning_curve.png", args.seeds)
+        plot(df, args.out / "learning_curve.png", args.seeds, algo_label(agent_cfg))
 
     per_seed = {str(r["seed"]): {k: v for k, v in r.items() if k != "rows"} for r in results}
     passed = all(r["best_test"]["mean"] >= THRESHOLD for r in results)
     summary = {
-        "env": "CartPole-v1", "algo": "vanilla DQN", "total_steps": args.steps, "seeds": args.seeds,
+        "env": "CartPole-v1", "algo": algo_label(agent_cfg), "total_steps": args.steps, "seeds": args.seeds,
         "threshold": THRESHOLD, "criterion": f"best-snapshot test mean >= {THRESHOLD} for every seed",
         "passed": passed,
         "eval": {"every": EVAL_EVERY, "episodes": EVAL_EPISODES, "seeds": f"{EVAL_SEED0}+i"},

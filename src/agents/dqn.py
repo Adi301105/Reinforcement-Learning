@@ -1,5 +1,10 @@
-"""Vanilla DQN (issue #1, Implementation): MLP Q-network, replay buffer, target network,
-linear epsilon-greedy schedule, Huber loss, gradient-norm clipping.
+"""DQN (issue #1, Implementation): MLP Q-network, replay buffer, target network,
+linear epsilon-greedy schedule, Huber loss, gradient-norm clipping. Two independent flags:
+- double (cfg.agent.double): Double DQN target
+  y = r + gamma * (1 - terminated) * Q_target(s', argmax_a Q_online(s', a)).
+- dueling (cfg.agent.dueling): shared MLP trunk (cfg.agent.hidden), then a value head (1) and an
+  advantage head (n_actions); Q = V + A - mean_a(A).
+With both flags false the code path (network, RNG use, targets) is exactly the vanilla one.
 
     agent = DQNAgent(obs_dim, n_actions, DQNConfig.from_cfg(cfg, seed=seed))
     logs = train_dqn(agent, env, total_steps, seed=seed)
@@ -36,7 +41,7 @@ import torch.nn.functional as F
 from src.utils import get_device, relax_warnings
 
 # cfg["agent"] keys that belong to later tasks: accepted, but only their vanilla values work.
-_FUTURE_KEYS = ("algo", "double", "dueling", "n_step")
+_FUTURE_KEYS = ("algo", "n_step")
 CHECKPOINT_FORMAT = 1
 
 
@@ -54,6 +59,8 @@ class DQNConfig:
     eps_end: float = 0.05
     eps_decay_steps: int = 50_000     # linear decay over this many env steps, then eps_end
     grad_clip: float = 10.0           # max global grad norm
+    double: bool = False              # Double DQN targets
+    dueling: bool = False             # dueling head
     device: str = "cpu"
     seed: int = 0
 
@@ -79,16 +86,12 @@ class DQNConfig:
     @classmethod
     def from_cfg(cls, cfg: dict, seed: int | None = None) -> "DQNConfig":
         """Build from cfg["agent"] (+ cfg["train"]["device"]). Unknown agent keys raise
-        ValueError (catches typos); the later-task flags double/dueling/n_step are accepted
+        ValueError (catches typos); the later-task flag n_step is accepted
         but raise NotImplementedError unless vanilla (false/false/1)."""
         agent = dict(cfg.get("agent", {}))
         algo = agent.get("algo", "dqn")
         if algo != "dqn":
             raise ValueError(f"DQNConfig needs agent.algo == 'dqn', got {algo!r}")
-        if agent.get("double", False):
-            raise NotImplementedError("Double DQN is not implemented yet (agent.double must be false)")
-        if agent.get("dueling", False):
-            raise NotImplementedError("Dueling DQN is not implemented yet (agent.dueling must be false)")
         if int(agent.get("n_step", 1)) != 1:
             raise NotImplementedError(f"n-step returns are not implemented yet (agent.n_step must be 1, "
                                       f"got {agent.get('n_step')})")
@@ -97,6 +100,10 @@ class DQNConfig:
         if unknown:
             raise ValueError(f"unknown cfg.agent keys {sorted(unknown)}; known: {sorted(names | set(_FUTURE_KEYS))}")
         kwargs = {k: v for k, v in agent.items() if k in names}
+        for k in ("double", "dueling"):
+            if k in kwargs:
+                if not isinstance(kwargs[k], bool):
+                    raise ValueError(f"cfg.agent.{k} must be true or false, got {kwargs[k]!r}")
         if "hidden" in kwargs:
             kwargs["hidden"] = [int(h) for h in kwargs["hidden"]]
         for k in ("lr", "gamma", "eps_start", "eps_end", "grad_clip"):
@@ -126,6 +133,31 @@ class QNetwork(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
+
+
+class DuelingQNetwork(nn.Module):
+    """Dueling head: shared ReLU MLP trunk, value head (1) and advantage head (n_actions);
+    Q = V + A - mean_a(A)."""
+
+    def __init__(self, obs_dim: int, n_actions: int, hidden: list[int]):
+        super().__init__()
+        layers, d = [], obs_dim
+        for h in hidden:
+            layers += [nn.Linear(d, h), nn.ReLU()]
+            d = h
+        self.trunk = nn.Sequential(*layers)
+        self.value = nn.Linear(d, 1)
+        self.advantage = nn.Linear(d, n_actions)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        z = self.trunk(x)
+        a = self.advantage(z)
+        return self.value(z) + a - a.mean(dim=1, keepdim=True)
+
+
+def make_q_network(obs_dim: int, n_actions: int, cfg: "DQNConfig") -> nn.Module:
+    cls = DuelingQNetwork if cfg.dueling else QNetwork
+    return cls(obs_dim, n_actions, cfg.hidden)
 
 
 class ReplayBuffer:
@@ -170,14 +202,22 @@ def dqn_targets(reward: torch.Tensor, terminated: torch.Tensor, next_q_target: t
     return reward + gamma * (1.0 - terminated) * next_q_target.max(dim=1).values
 
 
+def double_dqn_targets(reward: torch.Tensor, terminated: torch.Tensor, next_q_target: torch.Tensor,
+                       next_q_online: torch.Tensor, gamma: float) -> torch.Tensor:
+    """y = r + gamma * (1 - terminated) * Q_target(s', argmax_a Q_online(s', a)): the online
+    network picks the action, the target network evaluates it."""
+    a_star = next_q_online.argmax(dim=1, keepdim=True)
+    return reward + gamma * (1.0 - terminated) * next_q_target.gather(1, a_star).squeeze(1)
+
+
 class DQNAgent:
     def __init__(self, obs_dim: int, n_actions: int, cfg: DQNConfig):
         self.cfg = cfg
         self.obs_dim, self.n_actions = int(obs_dim), int(n_actions)
         self.device = get_device(cfg.device)
         self.rng = np.random.default_rng(cfg.seed)
-        self.q = QNetwork(self.obs_dim, self.n_actions, cfg.hidden).to(self.device)
-        self.q_target = QNetwork(self.obs_dim, self.n_actions, cfg.hidden).to(self.device)
+        self.q = make_q_network(self.obs_dim, self.n_actions, cfg).to(self.device)
+        self.q_target = make_q_network(self.obs_dim, self.n_actions, cfg).to(self.device)
         self.q_target.load_state_dict(self.q.state_dict())
         self.q_target.requires_grad_(False)
         self.optimizer = torch.optim.Adam(self.q.parameters(), lr=cfg.lr)
@@ -222,7 +262,11 @@ class DQNAgent:
 
         q_taken = self.q(obs).gather(1, action.unsqueeze(1)).squeeze(1)
         with torch.no_grad():
-            y = dqn_targets(reward, terminated, self.q_target(next_obs), self.cfg.gamma)
+            next_q_target = self.q_target(next_obs)
+            if self.cfg.double:
+                y = double_dqn_targets(reward, terminated, next_q_target, self.q(next_obs), self.cfg.gamma)
+            else:
+                y = dqn_targets(reward, terminated, next_q_target, self.cfg.gamma)
         loss = F.smooth_l1_loss(q_taken, y)
 
         self.optimizer.zero_grad()
@@ -253,7 +297,9 @@ class DQNAgent:
     @classmethod
     def load(cls, path, device: str = "cpu") -> "DQNAgent":
         """Rebuild an agent from save(): identical greedy actions. The target network is set
-        to the online weights. Does not touch the global torch RNG (network init is forked)."""
+        to the online weights. Does not touch the global torch RNG (network init is forked).
+        The saved DQNConfig restores the architecture (dueling) and the double flag; checkpoints
+        written before these flags existed have no such keys and load as vanilla DQN."""
         ckpt = torch.load(Path(path), map_location="cpu", weights_only=True)
         if ckpt.get("format") != CHECKPOINT_FORMAT or ckpt.get("algo") != "dqn":
             raise ValueError(f"{path}: not a DQN checkpoint (format {ckpt.get('format')!r}, "
