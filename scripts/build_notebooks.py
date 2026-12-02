@@ -1,11 +1,12 @@
-"""Generate and execute analysis/02_baseline.ipynb and analysis/03_experiments.ipynb (issue #2).
+"""Generate and execute analysis/01_data, 02_baseline and 03_experiments notebooks (issue #2).
 
     .venv/bin/python -m scripts.build_notebooks [--out-dir analysis] [--kernel python3]
 
 Run from the repo root. The notebooks' cells are defined here, so the .ipynb files are reproducible:
 edit this file, not the notebooks, then rerun. Each notebook is executed with nbclient (kernel
 "python3", which jupyter_client maps to the running interpreter) and saved with its outputs; the code
-cells call scripts.make_figures, so this also rewrites reports/figures/.
+cells call scripts.make_figures (02, 03) and scripts.data_figures (01), so this also rewrites
+reports/figures/. Notebook 01 loads market data (data/ cache or Binance) before 2026-08-17 only.
 """
 import argparse
 import time
@@ -28,6 +29,122 @@ from scripts import make_figures as mf
 pd.set_option("display.width", 200)
 pd.set_option("display.precision", 2)
 OUT = Path("reports/figures")"""
+
+SETUP01 = """# Run from the repo root or from analysis/. Market data: data/ cache or Binance, never the eval period.
+import os
+from pathlib import Path
+if Path.cwd().name == "analysis":
+    os.chdir("..")
+import pandas as pd
+from IPython.display import Image, display
+from scripts import data_figures as dfig
+pd.set_option("display.width", 200)
+pd.set_option("display.precision", 3)
+OUT = Path("reports/figures")"""
+
+nb01 = nbf.v4.new_notebook()
+nb01.cells = [
+    md("""# 01 — Data exploration: BTC/USDT hourly, train vs val
+
+Issue #2, nice-to-have: price regimes in train vs val, return distribution, correlations between features — plus the train → val drift of the normalised features behind `data.clip` 5 (hypotheses.md W10).
+
+- **Data:** validated hourly candles through `src.splits` (`_load_raw` for the 2-year price span, `get_splits` for the features), from the `data/` cache or Binance's public API.
+- **Splits:** default train 2025-08-17 → 2026-06-17, val 2026-06-17 → 2026-08-17 (`configs/dqn_baseline.yaml`); wf3 val windows from `configs/folds/wf3.yaml`.
+- **The eval period (from 2026-08-17) is never loaded or shown:** the script requests no eval split and asserts that every loaded frame ends before `EVAL_START`.
+- Figures and tables come from `scripts/data_figures.py` (saved to `reports/figures/01_*.png`); the numbers quoted are printed by code."""),
+    code(SETUP01),
+    md("""## Price regimes
+
+BTC close on a log scale over the two years before the eval period, with the default train / val split and the three wf3 val windows. Market return = last close / first close − 1 inside each period (the formula of `src.metrics`); volatility = std of hourly log returns × √8760; max drawdown = worst close vs its running peak inside the period."""),
+    code("""path, regimes = dfig.fig_price_regimes(OUT)
+display(Image(path))
+display(regimes)
+# Cross-check against the numbers recorded in results/hypotheses.md (W2 market context, W6 wf3 folds).
+recorded = {"default train": -44.0, "default val": -4.3,
+            "wf3 fold 1 val": 9.1, "wf3 fold 2 val": -12.4, "wf3 fold 3 val": -4.3}
+for _, r in regimes.iterrows():
+    ok = round(r["market_return_%"], 1) == recorded[r["period"]]
+    print(f"{r['period']:>15}: market {r['market_return_%']:+.1f}% (hypotheses.md {recorded[r['period']]:+.1f}%: "
+          f"{'match' if ok else 'MISMATCH'}), max drawdown {r['max_drawdown_%']:.1f}%, ann. vol {r['ann_vol_%']:.0f}%")"""),
+    code("""tr, va = regimes.iloc[0], regimes.iloc[1]
+wf = regimes[regimes.period.str.startswith("wf3")]
+print(f"Train: {tr['market_return_%']:+.1f}% with a {tr['max_drawdown_%']:.1f}% drawdown, ann. vol {tr['ann_vol_%']:.0f}%.")
+print(f"Val:   {va['market_return_%']:+.1f}% with a {va['max_drawdown_%']:.1f}% drawdown, ann. vol {va['ann_vol_%']:.0f}%.")
+print(f"wf3 val windows: {', '.join(f'{x:+.1f}%' for x in wf['market_return_%'])} "
+      f"({(wf['market_return_%'] > 0).sum()} rising, {(wf['market_return_%'] < 0).sum()} falling); fold 3 = the default val window.")"""),
+    md("""This is the market context of W2 (short bias learned from a falling train market): the agent is trained on one long decline and selected on a single, calmer val window in which the market fell 4.3%. The wf3 windows (W6) add a rising and a sharper falling market."""),
+    md("""## Return distribution
+
+Hourly log returns of the default train and val splits, with a normal fit (same mean and std) for reference. For a normal distribution, 0.27% of hours would lie beyond 3σ."""),
+    code("""path, dist = dfig.fig_return_distribution(OUT)
+display(Image(path))
+display(dist)
+for _, r in dist.iterrows():
+    print(f"{r['split']}: std {r['std_%']:.2f}%/h, skew {r['skew']:+.2f}, excess kurtosis {r['excess_kurtosis']:.1f}, "
+          f"{r['share_abs_gt_3sd_%']:.2f}% of hours beyond 3σ "
+          f"({r['share_abs_gt_3sd_%'] / dist.attrs['normal_share_abs_gt_3sd_%']:.1f}× the normal 0.27%)")"""),
+    md("""## Rolling volatility
+
+Std of hourly log returns over the last 168 h (one week), annualised; same shading as the price chart."""),
+    code("""path, vol = dfig.fig_rolling_vol(OUT)
+display(Image(path))
+display(vol)
+print(f"median weekly vol (annualised): train {vol['median_%'].iloc[0]:.0f}%, val {vol['median_%'].iloc[1]:.0f}%; "
+      f"train range {vol['min_%'].iloc[0]:.0f}–{vol['max_%'].iloc[0]:.0f}%, val range {vol['min_%'].iloc[1]:.0f}–{vol['max_%'].iloc[1]:.0f}%")"""),
+    md("""## Time of day and day of week (train only)
+
+Does the hour of day (UTC) or the weekday carry information? This is what the `time` feature set (sin/cos of hour and weekday) lets the agent use. Mean bars show ± 2 standard errors."""),
+    code("""path, seas = dfig.fig_seasonality(OUT)
+display(Image(path))
+for key in ("hour", "weekday"):
+    t = seas[seas.by == key]
+    sig = t[t.mean_bp.abs() > 2 * t.se_bp]
+    hi, lo = t.loc[t["std_%"].idxmax()], t.loc[t["std_%"].idxmin()]
+    print(f"by {key}: {len(sig)}/{len(t)} buckets with |mean| > 2 s.e. ({', '.join(map(str, sig.bucket)) or 'none'}), "
+          f"about {0.0455 * len(t):.1f} expected by chance; vol highest at {hi.bucket} ({hi['std_%']:.2f}%), "
+          f"lowest at {lo.bucket} ({lo['std_%']:.2f}%), ratio {hi['std_%'] / lo['std_%']:.1f}x")"""),
+    md("""Compare the number of buckets whose mean is beyond 2 s.e. with the number expected by chance (printed above): the mean-return differences are weak evidence of a direction. The volatility ratio between buckets is the clearer pattern: time features can tell the agent *how much* the price tends to move, not *which way*."""),
+    md("""## Feature correlations
+
+Spearman correlation of the union of every feature set's columns (`default`, `returns_vol`, `technical`, `time`; 18 features, the 5 default columns counted once), on the default train split, before normalisation (rank-based, so the z-score does not change it)."""),
+    code("""path, pairs = dfig.fig_feature_correlations(OUT)
+display(Image(path))
+strong = pairs[pairs.spearman.abs() >= 0.8]
+display(strong)
+print(f"{len(strong)} of {len(pairs)} pairs have |ρ| ≥ 0.8.")
+rho_co = pairs[(pairs.feature_a == "close") & (pairs.feature_b == "open")].spearman.iloc[0]
+print(f"feature_close vs feature_open: ρ = {rho_co:+.4f}")
+px = dfig.price_span()
+gap = (px["open"] / px["close"].shift() - 1).abs().dropna()
+print(f"open vs previous close: identical in {100 * (gap == 0).mean():.0f}% of hours, max gap {100 * gap.max():.3f}%")"""),
+    md("""`feature_close` (hourly return) and `feature_open` (open / close) are rank-identical to 4 decimals (Spearman ρ = −1.0000): each candle opens at, or within a tiny gap of, the previous close (printed above), so open / close ≈ 1 / (1 + return) and the two default features carry the same information. The other pairs above |ρ| 0.8 include `returns_vol` × `technical` pairs (RSI, close / SMA, multi-hour log returns), so those two sets partly overlap (the strong pairs are printed above)."""),
+    md("""## Train → val drift and outliers of the normalised features
+
+Default config normalisation (z-score fitted on train only, no clip), applied to val. On train the z-scores have mean 0 and std 1 by construction; the figure shows how far val moves from that, how often |z| > 5 (the `data.clip` 5 threshold of W10), and the largest |z| per split."""),
+    code("""path, drift = dfig.fig_feature_drift(OUT)
+display(Image(path))
+display(drift)
+top = drift.loc[drift.val_max_abs_z.idxmax()]
+ttop = drift.loc[drift.train_max_abs_z.idxmax()]
+print(f"largest |z|: val {top.val_max_abs_z:.1f} ({top.feature}), train {ttop.train_max_abs_z:.1f} ({ttop.feature})")
+print(f"|z| > 5: train {drift.train_n_abs_gt5.sum()} values in {(drift.train_n_abs_gt5 > 0).sum()} features, "
+      f"val {drift.val_n_abs_gt5.sum()} values in {(drift.val_n_abs_gt5 > 0).sum()} features: "
+      f"{', '.join(drift.feature[drift.val_n_abs_gt5 > 0])}; at most {drift['val_share_abs_gt5_%'].max():.2f}% of val hours per feature")
+print(f"val std of z < 1 for {(drift.val_std_z < 0.99).sum()} of {len(drift)} features; < 0.8:",
+      ", ".join(drift.feature[drift.val_std_z < 0.8]))
+print("|val mean of z| > 0.2:", ", ".join(f"{f} ({m:+.2f})" for f, m in zip(drift.feature, drift.val_mean_z) if abs(m) > 0.2))"""),
+    md("""W10 reported z-scored val features reaching about 14σ on wf3 data; the default split's largest values are printed above. On val, a ±5 clip touches only the features listed, on a small share of hours; on train it touches more values (counts printed above), so it mainly bounds rare spikes. The non-time features are *narrower* on val than on train (val std of z below 1, count printed above), consistent with the calmer val market."""),
+    md("""## Summary"""),
+    code("""print(f"- Market: train {tr['market_return_%']:+.1f}% (drawdown {tr['max_drawdown_%']:.1f}%), val {va['market_return_%']:+.1f}%, "
+      f"wf3 val windows {', '.join(f'{x:+.1f}%' for x in wf['market_return_%'])}; matches hypotheses.md: "
+      f"{all(round(r['market_return_%'], 1) == recorded[r['period']] for _, r in regimes.iterrows())}.")
+print(f"- Hourly returns are fat-tailed: excess kurtosis {dist['excess_kurtosis'].iloc[0]:.1f} (train), "
+      f"{dist['excess_kurtosis'].iloc[1]:.1f} (val).")
+print(f"- Val is calmer: median weekly vol {vol['median_%'].iloc[1]:.0f}% vs {vol['median_%'].iloc[0]:.0f}% on train.")
+print(f"- {len(strong)} feature pairs have |ρ| ≥ 0.8; feature_close / feature_open: ρ = {rho_co:+.2f}.")
+print(f"- Largest val |z|: {top.val_max_abs_z:.1f} ({top.feature}); the ±5 clip touches at most "
+      f"{drift['val_share_abs_gt5_%'].max():.2f}% of val hours per feature.")"""),
+]
 
 nb02 = nbf.v4.new_notebook()
 nb02.cells = [
@@ -156,13 +273,13 @@ summary"""),
 
 META = {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
         "language_info": {"name": "python"}}
-NOTEBOOKS = {"02_baseline": nb02, "03_experiments": nb03}
+NOTEBOOKS = {"01_data": nb01, "02_baseline": nb02, "03_experiments": nb03}
 
 
 def build_and_execute(out_dir: Path = Path("analysis"), kernel: str = "python3", timeout: int = 600) -> None:
-    """Write both notebooks, execute them top to bottom (cwd = repo root) and save the outputs.
+    """Write every notebook, execute them top to bottom (cwd = repo root) and save the outputs.
 
-    Executing them also rewrites reports/figures/ through scripts.make_figures.
+    Executing them also rewrites reports/figures/ through scripts.make_figures and scripts.data_figures.
     Raises nbclient's CellExecutionError if any cell fails.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
