@@ -42,8 +42,30 @@ Span length: "scored hours" = history rows (as in results/hypotheses.md: 1,393 /
 win24 on wf3), steps = rows - 1. Warnings (stderr and a "Warnings" section): skipped single-seed runs
 (missing, status diverged / failed, no model_final.pt), shown as "k of N pairs (M skipped)"; fewer
 than all ensemble sets available for the vote criterion; ensemble sets with members outside --seeds.
-4. dose response = the same table for win72 (A) vs win24 (B) on their common span;
+4. dose response = the same table for win72 (A) vs win24 (B) on their common span (only with exactly
+   2 children; --no-dose-response skips it);
 plus market return and always-flat excess (= -market) per fold on each common span.
+
+W9 (results/hypotheses.md, "Regularisation reduces memorisation"), --report w9:
+
+    .venv/bin/python -m src.span_compare --report w9 --root runs/wf3 --parent dqn_dueling_gamma0999 \\
+        --children dqn_dueling_gamma0999_hid32x32 dqn_dueling_gamma0999_hid64 dqn_dueling_gamma0999_wd1e-4 \\
+        dqn_dueling_gamma0999_drop02 dqn_dueling_gamma0999_steps150k \\
+        [--out results/w9_regularisation.md] [--csv results/w9_regularisation.csv]
+
+Same replay + verification, no dose response. All W9 configs score the same val span, so every fold
+must have A start == B start (else ValueError) and the cut is the identity: only one table is shown
+(the "uncut" one would repeat it). Per child vs parent, the W9 criteria:
+1. memorisation: mean ± std over the (fold, seed) pairs of the final train − val Sharpe gap
+   (summary.json final_train_sharpe − final_val_sharpe; final_val_sharpe is the replayed, verified
+   one) and mean final train Sharpe, A vs B; holds if A's mean gap < B's;
+2. single seeds: holds if A > B in at least 23 of the 45 pairs (a strict majority: pairs // 2 + 1)
+   and A's mean final val excess > B's;
+3. vote ensembles: holds if A's fold-mean excess is higher in at least 3 of the 4 seed sets
+   (mean_q shown as secondary);
+mean final val n_trades (reported, not a criterion), and a verdict: supported (1, 2, 3), memorisation
+only (1, but not 2 or 3), rejected (otherwise). The verdict needs every expected pair and every
+vote set; with any missing it reads "undecided (incomplete)".
 """
 
 from __future__ import annotations
@@ -71,6 +93,7 @@ from src.train import check_no_eval_data, check_split_bounds
 from src.utils import relax_warnings
 
 ALL_SEEDS = tuple(range(15))
+REPORTS = ("w8", "w9")
 ENSEMBLE_SETS = ((0, 1, 2, 3, 4), (5, 6, 7, 8, 9), (10, 11, 12, 13, 14), tuple(range(5, 15)))
 SCORED = ("portfolio_return", "market_return", "excess_return", "sharpe", "max_drawdown", "n_trades",
           "time_in_market")
@@ -119,6 +142,7 @@ class Histories:
         self.root, self.verbose = Path(root), verbose
         self._cache: dict[Path, pd.DataFrame | None] = {}
         self.skipped: dict[Path, str] = {}   # single-seed run dir -> why it has no final history
+        self.summaries: dict[Path, dict] = {}  # single-seed run dir -> its summary.json (runs with a history)
         self._envs: dict[str, object] = {}
 
     def _val_env(self, cfg: dict):
@@ -154,6 +178,7 @@ class Histories:
             stored = {k: summary.get(f"final_val_{k}") for k in SCORED}
             if not same_metrics(compute_metrics(hist), stored):
                 raise ValueError(f"{d}: replayed final-weight val episode does not reproduce summary.json final_val_*")
+            self.summaries[d] = summary
         self._cache[d] = hist
         return hist
 
@@ -199,10 +224,13 @@ def config_start(h: Histories, fold: int, config: str, seeds) -> pd.Timestamp | 
 
 # --- comparison ------------------------------------------------------------------------------
 
-def compare(h: Histories, a: str, b: str, seeds=ALL_SEEDS, folds=None, sets=ENSEMBLE_SETS) -> dict:
+def compare(h: Histories, a: str, b: str, seeds=ALL_SEEDS, folds=None, sets=ENSEMBLE_SETS,
+            train_gap: bool = False) -> dict:
     """Common-span (and uncut) tables for A vs B. Returns {"spans", "singles", "ensembles"}:
     spans:      one row per fold: span_start, A/B first timestamps, market, always_flat (common span)
-    singles:    one row per (fold, seed, config, cut) with the metrics (cut = "common" | "uncut")
+    singles:    one row per (fold, seed, config, cut) with the metrics (cut = "common" | "uncut");
+                with train_gap also final_train_sharpe and train_val_gap (= summary.json
+                final_train_sharpe − final_val_sharpe, the same on both cuts: whole-span numbers)
     ensembles:  one row per (fold, set, mode, config, cut) with the metrics"""
     folds = folds_of(h.root) if folds is None else folds
     spans, singles, ens, warnings = [], [], [], []
@@ -223,9 +251,15 @@ def compare(h: Histories, a: str, b: str, seeds=ALL_SEEDS, folds=None, sets=ENSE
                 hist = h.single(k, cfg_name, s)
                 if hist is None:
                     continue
+                extra = {}
+                if train_gap:
+                    summ = h.summaries[h.root / f"fold{k}" / cfg_name / f"seed{s}"]
+                    tr, va = summ.get("final_train_sharpe"), summ.get("final_val_sharpe")
+                    extra = {"final_train_sharpe": math.nan if tr is None else float(tr),
+                             "train_val_gap": math.nan if tr is None or va is None else float(tr) - float(va)}
                 for cut, m in (("common", span_metrics(hist, start)), ("uncut", compute_metrics(hist))):
                     singles.append({"fold": k, "seed": s, "config": cfg_name, "cut": cut,
-                                    **{x: m[x] for x in SCORED}})
+                                    **{x: m[x] for x in SCORED}, **extra})
                 if "market" not in row:
                     m = span_metrics(hist, start)
                     rows = len(cut_history(hist, start))
@@ -276,6 +310,14 @@ def criteria(res: dict, cut: str = "common") -> dict:
             out[f"{key}_std"] = float(v.std(ddof=1)) if len(v) > 1 else math.nan
             t = s[(s["config"] == c)].set_index(["fold", "seed"]).loc[p.index, "n_trades"] if len(p) else []
             out[f"{key}_trades"] = float(np.mean(t)) if len(t) else math.nan
+            if "train_val_gap" in s.columns:  # W9: over the same pairs
+                own = s[(s["config"] == c)].set_index(["fold", "seed"])
+                g = own.loc[p.index, "train_val_gap"] if len(p) else pd.Series(dtype=float)
+                tr = own.loc[p.index, "final_train_sharpe"] if len(p) else pd.Series(dtype=float)
+                # any missing final_train_sharpe -> NaN (criterion 1 then undecided, not a silent partial mean)
+                out[f"{key}_gap"] = float(g.mean()) if len(g) and not g.isna().any() else math.nan
+                out[f"{key}_gap_std"] = float(g.std(ddof=1)) if len(g) > 1 else math.nan
+                out[f"{key}_train_sharpe"] = float(tr.mean()) if len(tr) else math.nan
     else:
         out.update(pairs=0, a_wins=0)
     out["pairs_expected"] = len(res.get("folds", [])) * len(res.get("seeds", []))
@@ -302,6 +344,31 @@ def criteria(res: dict, cut: str = "common") -> dict:
             rows.append({"set": spec, "a": vals[a], "b": vals[b], "a_higher": higher})
         out["ensembles"][mode] = {"rows": rows, "a_higher": wins, "n": n}
     return out
+
+
+def w9_verdict(c: dict, n_sets: int) -> dict:
+    """W9 rule (results/hypotheses.md) for A (child) vs B (parent) from criteria(res) with train_gap:
+    c1 A's mean gap < B's; c2 A wins >= pairs // 2 + 1 (23 of 45) and A's mean excess > B's;
+    c3 vote: A higher in >= n_sets // 2 + 1 sets (3 of 4). Verdict only if every expected pair and
+    every vote set is present, else "undecided (incomplete)"."""
+    vote = c["ensembles"]["vote"]
+    complete = (c["pairs"] == c["pairs_expected"] and c["pairs"] > 0 and vote["n"] == n_sets
+                and math.isfinite(c.get("a_gap", math.nan)) and math.isfinite(c.get("b_gap", math.nan)))
+    need_wins = c["pairs"] // 2 + 1
+    need_sets = n_sets // 2 + 1
+    c1 = bool(c.get("a_gap", math.nan) < c.get("b_gap", math.nan))
+    c2 = bool(c["a_wins"] >= need_wins and c.get("a_mean", math.nan) > c.get("b_mean", math.nan))
+    c3 = bool(vote["a_higher"] >= need_sets)
+    if not complete:
+        verdict = "undecided (incomplete)"
+    elif c1 and c2 and c3:
+        verdict = "supported"
+    elif c1:
+        verdict = "memorisation only"
+    else:
+        verdict = "rejected"
+    return {"c1": c1, "c2": c2, "c3": c3, "need_wins": need_wins, "need_sets": need_sets,
+            "complete": complete, "verdict": verdict}
 
 
 # --- report ----------------------------------------------------------------------------------
@@ -350,19 +417,108 @@ def section(res: dict, title: str) -> list[str]:
     return lines
 
 
-def build(root, parent: str, children, seeds=ALL_SEEDS, verbose: bool = False, sets=ENSEMBLE_SETS):
+def _yes(x: bool) -> str:
+    return "holds" if x else "fails"
+
+
+def section_w9(res: dict, title: str) -> list[str]:
+    """W9 section: one table (the spans are equal, the cut is the identity) with criteria 1-3, trades
+    and the verdict."""
+    a, b = res["a"], res["b"]
+    lines = [f"## {title}: `{a}` (A) vs `{b}` (B)", "",
+             "Both configs are scored on the same val span in every fold (checked), so nothing is cut.", "",
+             "| Fold | Val span start | Scored hours (= history rows) | Steps (rows − 1) | Market | Always-flat excess |",
+             "|---|---|---|---|---|---|"]
+    for _, r in res["spans"].iterrows():
+        lines.append(f"| {r['fold']} | {r['span_start']} | {_num(r.get('scored_hours'), '{:,.0f}')} | "
+                     f"{_num(r.get('steps'), '{:,.0f}')} | {_pct(r.get('market'))} | {_pct(r.get('always_flat'))} |")
+    c = criteria(res, "common")
+    v = w9_verdict(c, len(res["sets"]))
+    vote = c["ensembles"]["vote"]
+    lines += ["",
+              f"1. Memorisation ({_yes(v['c1'])}: A's mean gap < B's): final train − val Sharpe gap, mean ± std over "
+              f"folds × seeds: A {_num(c.get('a_gap'), '{:.2f}')} ± {_num(c.get('a_gap_std'), '{:.2f}')}, "
+              f"B {_num(c.get('b_gap'), '{:.2f}')} ± {_num(c.get('b_gap_std'), '{:.2f}')}; "
+              f"mean final train Sharpe: A {_num(c.get('a_train_sharpe'), '{:.2f}')}, "
+              f"B {_num(c.get('b_train_sharpe'), '{:.2f}')}.",
+              f"2. Single seeds ({_yes(v['c2'])}: A > B in ≥ {v['need_wins']} pairs and a higher mean): "
+              f"A > B in **{c['a_wins']}/{c['pairs']}** (fold, seed) pairs "
+              f"({c['pairs']} of {c['pairs_expected']} pairs, {c['pairs_skipped']} skipped: a run of A or B "
+              f"missing / not ok); final val excess mean ± std over folds × seeds: "
+              f"A {_pct(c.get('a_mean'))} ± {_pct(c.get('a_std'))}, B {_pct(c.get('b_mean'))} ± {_pct(c.get('b_std'))}.",
+              f"3. Vote ensembles ({_yes(v['c3'])}: A higher in ≥ {v['need_sets']} of {len(res['sets'])} sets): "
+              f"fold-mean excess, A higher in **{vote['a_higher']}** of {vote['n']} available of "
+              f"{len(res['sets'])} sets.",
+              f"- Mean final val n_trades (single seeds, not a criterion): A {_num(c.get('a_trades'), '{:.1f}')}, "
+              f"B {_num(c.get('b_trades'), '{:.1f}')}.",
+              f"- **Verdict: {v['verdict']}**" + ("" if v["complete"] else
+                                                  " (a verdict needs every (fold, seed) pair and every vote set)"),
+              "", "| Mode | Seed set | A fold-mean excess | B fold-mean excess | A higher |", "|---|---|---|---|---|"]
+    for mode in MODES:
+        for r in c["ensembles"][mode]["rows"]:
+            if math.isnan(r["a"]) and math.isnan(r["b"]):
+                continue
+            lines.append(f"| {mode} | s{r['set']} | {_pct(r['a'])} | {_pct(r['b'])} | "
+                         f"{'n/a' if r['a_higher'] is None else ('yes' if r['a_higher'] else 'no')} |")
+    lines.append("")
+    if res.get("warnings"):
+        lines += ["### Warnings", ""] + [f"- {w}" for w in res["warnings"]] + [""]
+    return lines
+
+
+def check_equal_spans(res: dict) -> None:
+    """W9: every fold's A and B start at the same timestamp (no windows), so no cut is needed."""
+    for _, r in res["spans"].iterrows():
+        if r["start_a"] is not None and r["start_b"] is not None and r["start_a"] != r["start_b"]:
+            raise ValueError(f"fold{r['fold']}: {res['a']} starts at {r['start_a']}, {res['b']} at {r['start_b']}; "
+                             f"the W9 report assumes equal val spans (use the W8 report)")
+
+
+def build(root, parent: str, children, seeds=ALL_SEEDS, verbose: bool = False, sets=ENSEMBLE_SETS,
+          dose_response: bool = True, report: str = "w8"):
+    """report "w8" (default, unchanged W8 output) or "w9" (equal spans, train − val gap, W9 verdicts,
+    never a dose response). dose_response=False skips the 2nd-vs-1st child comparison."""
+    if report not in REPORTS:
+        raise ValueError(f"unknown report {report!r}; expected one of {REPORTS}")
     h = Histories(root, verbose=verbose)
-    results = [(f"{child} vs parent", compare(h, child, parent, seeds, sets=sets)) for child in children]
-    if len(children) == 2:
+    if report == "w9":
+        results = []
+        for child in children:
+            res = compare(h, child, parent, seeds, sets=sets, train_gap=True)
+            check_equal_spans(res)
+            results.append((f"{child} vs parent", res))
+        lines = ["# W9 regularisation vs memorisation (val, final weights)", "",
+                 "Generated by `python -m src.span_compare --report w9` (see its docstring). Every child is "
+                 "compared with the parent on the same folds, seeds and val span; the gap is summary.json "
+                 "final_train_sharpe − final_val_sharpe.", "",
+                 "| Child | 1. gap lower | 2. single seeds | 3. vote sets | Verdict |", "|---|---|---|---|---|"]
+        for _, res in results:
+            c = criteria(res, "common")
+            v = w9_verdict(c, len(res["sets"]))
+            lines.append(f"| `{res['a']}` | {_yes(v['c1'])} ({_num(c.get('a_gap'), '{:.2f}')} vs "
+                         f"{_num(c.get('b_gap'), '{:.2f}')}) | {_yes(v['c2'])} ({c['a_wins']}/{c['pairs']}) | "
+                         f"{_yes(v['c3'])} ({c['ensembles']['vote']['a_higher']}/{c['ensembles']['vote']['n']}) | "
+                         f"{v['verdict']} |")
+        supported = [res["a"] for _, res in results if w9_verdict(criteria(res), len(res["sets"]))["verdict"] == "supported"]
+        lines += ["", f"W9 overall (supported if at least one child is supported): "
+                      f"**{'supported' if supported else 'not supported'}**"
+                      + (f" ({', '.join(supported)})" if supported else "") + ".", ""]
+        section_fn = section_w9
+    else:
+        results = [(f"{child} vs parent", compare(h, child, parent, seeds, sets=sets)) for child in children]
+        lines = None
+        section_fn = section
+    if report == "w8" and dose_response and len(children) == 2:
         hi, lo = children[1], children[0]
         results.append((f"Dose response ({hi} vs {lo})", compare(h, hi, lo, seeds, sets=sets)))
-    lines = ["# W8 common-span comparison (val, final weights)", "",
-             "Generated by `python -m src.span_compare` (see its docstring for the cut convention: "
-             "n_trades of a cut history does not count the trade into the position held at the span start, "
-             "at most 1 per episode).", ""]
+    if lines is None:
+        lines = ["# W8 common-span comparison (val, final weights)", "",
+                 "Generated by `python -m src.span_compare` (see its docstring for the cut convention: "
+                 "n_trades of a cut history does not count the trade into the position held at the span start, "
+                 "at most 1 per episode).", ""]
     tidy = []
     for title, res in results:
-        lines += section(res, title)
+        lines += section_fn(res, title)
         for kind in ("singles", "ensembles"):
             df = res[kind].copy()
             if len(df):
@@ -374,15 +530,22 @@ def build(root, parent: str, children, seeds=ALL_SEEDS, verbose: bool = False, s
 
 
 def main(argv=None) -> int:
-    p = argparse.ArgumentParser(description="W8 common-span comparison of windowed children vs their parent (val).")
+    p = argparse.ArgumentParser(description="W8 common-span comparison of windowed children vs their parent (val); "
+                                            "--report w9 for the W9 regularisation comparison.")
     p.add_argument("--root", required=True, help="e.g. runs/wf3")
     p.add_argument("--parent", required=True)
     p.add_argument("--children", nargs="+", required=True, help="the dose response compares the 2nd vs the 1st")
     p.add_argument("--seeds", type=int, nargs="+", default=list(ALL_SEEDS))
     p.add_argument("--out", default=None, help="write the markdown here")
     p.add_argument("--csv", default=None, help="write the tidy CSV here")
+    p.add_argument("--report", choices=REPORTS, default="w8",
+                   help="w8 (default): common-span W8 report; w9: equal spans, train − val gap, W9 verdicts, "
+                        "no dose response")
+    p.add_argument("--no-dose-response", action="store_true",
+                   help="skip the 2nd-vs-1st child comparison (W8 report with 2 children)")
     args = p.parse_args(argv)
-    md, csv, results = build(args.root, args.parent, args.children, args.seeds)
+    md, csv, results = build(args.root, args.parent, args.children, args.seeds,
+                             dose_response=not args.no_dose_response, report=args.report)
     print(md)
     for _, r in results:
         for w in r.get("warnings", []):

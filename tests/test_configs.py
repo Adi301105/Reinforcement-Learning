@@ -4,7 +4,9 @@
   the one documented exception is dqn_dueling_train2y_wf (one conceptual change, "2-year history
   with steps scaled to the same passes over the data"), which adds data.train_years: 2 and sets
   train.total_steps: 600000 (MULTI_LEAF_EXCEPTIONS);
-- every child of dqn_dueling_gamma0999 (W8: env.windows 24 / 72) changes exactly ONE leaf too;
+- every child of dqn_dueling_gamma0999 (W8: env.windows 24 / 72; W9: hidden, weight_decay, dropout,
+  total_steps) changes exactly ONE leaf too; a W9 child may ADD agent.dropout / agent.weight_decay,
+  keys the parent leaves at their default 0 (OPTIONAL_DEFAULT_LEAVES);
 - parents exist, names are unique and match the file names, no config reaches the eval period;
 - every config is accepted by DQNConfig.from_cfg and its env settings by make_env + train_dqn
   (offline: splits._load_raw is monkeypatched with synthetic hourly OHLCV covering every config's
@@ -37,6 +39,10 @@ GAMMA0999_CHILDREN = sorted(n for n, c in CONFIGS.items() if c.get("parent") == 
 MULTI_LEAF_EXCEPTIONS = {
     "dqn_dueling_train2y_wf": {("data", "train_years"): 2, ("train", "total_steps"): 600000},
 }
+
+
+# leaves a child may add because the parent leaves them at their DQNConfig default
+OPTIONAL_DEFAULT_LEAVES = {("agent", "dropout"): 0.0, ("agent", "weight_decay"): 0.0}
 
 
 def leaves(d, prefix=()):
@@ -105,10 +111,32 @@ def test_expected_gamma0999_children_exist():
         assert cfg["group"] == "arch" and cfg["change"] == f"observation window {windows} h"
 
 
+def test_expected_w9_children_exist():
+    expected = {
+        "dqn_dueling_gamma0999_hid32x32": (("agent", "hidden"), [32, 32], "arch"),
+        "dqn_dueling_gamma0999_hid64": (("agent", "hidden"), [64], "arch"),
+        "dqn_dueling_gamma0999_wd1e-4": (("agent", "weight_decay"), 1.0e-4, "hparam"),
+        "dqn_dueling_gamma0999_drop02": (("agent", "dropout"), 0.2, "arch"),
+        "dqn_dueling_gamma0999_steps150k": (("train", "total_steps"), 150000, "training"),
+    }
+    assert set(expected) <= set(GAMMA0999_CHILDREN)
+    for name, (key, value, group) in expected.items():
+        got = leaves(CONFIGS[name])[key]
+        assert got == value and type(got) is type(value), (name, got)
+        assert CONFIGS[name]["group"] == group
+        c = DQNConfig.from_cfg(CONFIGS[name])
+        assert (c.dropout, c.weight_decay) == ((0.2 if name.endswith("drop02") else 0.0),
+                                               (1e-4 if name.endswith("wd1e-4") else 0.0))
+    assert CONFIGS["dqn_dueling_gamma0999_steps150k"]["train"]["eval_every"] == 10000  # 15 evals
+
+
 @pytest.mark.parametrize("name", GAMMA0999_CHILDREN)
 def test_gamma0999_child_changes_exactly_one_leaf(name):
     parent, child = leaves(CONFIGS["dqn_dueling_gamma0999"]), leaves(CONFIGS[name])
-    assert set(parent) == set(child), f"{name}: different keys {set(parent) ^ set(child)}"
+    added = set(child) - set(parent)
+    assert added <= set(OPTIONAL_DEFAULT_LEAVES) and not set(parent) - set(child), \
+        f"{name}: different keys {set(parent) ^ set(child)}"
+    parent = {**{k: OPTIONAL_DEFAULT_LEAVES[k] for k in added}, **parent}
     other = {k for k in child if parent[k] != child[k] and k[0] not in IDENTITY_KEYS}
     assert len(other) == 1, f"{name} changes {sorted(other)} vs dqn_dueling_gamma0999 (must be exactly one)"
     assert child[("seeds",)] == parent[("seeds",)] == [0, 1, 2, 3, 4]

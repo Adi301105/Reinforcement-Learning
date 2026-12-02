@@ -5,6 +5,17 @@ linear epsilon-greedy schedule, Huber loss, gradient-norm clipping. Two independ
 - dueling (cfg.agent.dueling): shared MLP trunk (cfg.agent.hidden), then a value head (1) and an
   advantage head (n_actions); Q = V + A - mean_a(A).
 With both flags false the code path (network, RNG use, targets) is exactly the vanilla one.
+Regularisation (W9), both off by default:
+- dropout (cfg.agent.dropout, p in [0, 1)): nn.Dropout(p) after every hidden ReLU of the MLP
+  (QNetwork, and the DuelingQNetwork trunk). With p == 0 no Dropout module is created, so the
+  network, its state_dict keys and the RNG use are exactly as without the option.
+  Dropout is active ONLY in the online network's Q(s, a) forward pass of the loss in update().
+  The online network is otherwise kept in eval mode (update() switches it to train() for that one
+  forward pass and back to eval() right after), and the target network is always in eval mode, so
+  every action choice (act, greedy_action, q_values, choose_action_eval, ensembles) and Double
+  DQN's argmax over next states run without dropout.
+- weight_decay (cfg.agent.weight_decay >= 0): if > 0 the optimiser is torch.optim.AdamW(lr,
+  weight_decay) (decoupled, on all parameters of the online network); 0 keeps torch.optim.Adam(lr).
 
     agent = DQNAgent(obs_dim, n_actions, DQNConfig.from_cfg(cfg, seed=seed))
     logs = train_dqn(agent, env, total_steps, seed=seed)
@@ -64,6 +75,8 @@ class DQNConfig:
     grad_clip: float = 10.0           # max global grad norm
     double: bool = False              # Double DQN targets
     dueling: bool = False             # dueling head
+    dropout: float = 0.0              # dropout after every hidden ReLU (loss forward pass only)
+    weight_decay: float = 0.0         # > 0: AdamW with this decoupled weight decay; 0: Adam
     device: str = "cpu"
     seed: int = 0
 
@@ -85,6 +98,10 @@ class DQNConfig:
             bad(f"learning_starts must be >= 0, got {self.learning_starts}")
         if not self.grad_clip > 0:
             bad(f"grad_clip must be > 0, got {self.grad_clip}")
+        if not 0.0 <= self.dropout < 1.0:
+            bad(f"dropout must be in [0, 1), got {self.dropout}")
+        if not self.weight_decay >= 0.0 or not math.isfinite(self.weight_decay):
+            bad(f"weight_decay must be a finite number >= 0, got {self.weight_decay}")
 
     @classmethod
     def from_cfg(cls, cfg: dict, seed: int | None = None) -> "DQNConfig":
@@ -107,9 +124,12 @@ class DQNConfig:
             if k in kwargs:
                 if not isinstance(kwargs[k], bool):
                     raise ValueError(f"cfg.agent.{k} must be true or false, got {kwargs[k]!r}")
+        for k in ("dropout", "weight_decay"):
+            if isinstance(kwargs.get(k), bool):
+                raise ValueError(f"cfg.agent.{k} must be a number, got {kwargs[k]!r}")
         if "hidden" in kwargs:
             kwargs["hidden"] = [int(h) for h in kwargs["hidden"]]
-        for k in ("lr", "gamma", "eps_start", "eps_end", "grad_clip"):
+        for k in ("lr", "gamma", "eps_start", "eps_end", "grad_clip", "dropout", "weight_decay"):
             if k in kwargs:
                 kwargs[k] = float(kwargs[k])
         for k in ("batch_size", "buffer_size", "learning_starts", "train_freq", "target_update",
@@ -132,15 +152,24 @@ def flat_obs(obs) -> np.ndarray:
     return np.asarray(obs, np.float32).reshape(-1)
 
 
-class QNetwork(nn.Module):
-    """MLP obs -> Q-values, ReLU hidden layers, linear output."""
+def mlp_layers(obs_dim: int, hidden: list[int], dropout: float = 0.0) -> tuple[list[nn.Module], int]:
+    """Hidden layers Linear -> ReLU (-> Dropout(p) if dropout > 0) and the last hidden size.
+    dropout == 0 creates no Dropout module (layer indices / state_dict keys as without it)."""
+    layers, d = [], obs_dim
+    for h in hidden:
+        layers += [nn.Linear(d, h), nn.ReLU()]
+        if dropout > 0:
+            layers.append(nn.Dropout(dropout))
+        d = h
+    return layers, d
 
-    def __init__(self, obs_dim: int, n_actions: int, hidden: list[int]):
+
+class QNetwork(nn.Module):
+    """MLP obs -> Q-values, ReLU hidden layers (each followed by Dropout if dropout > 0), linear output."""
+
+    def __init__(self, obs_dim: int, n_actions: int, hidden: list[int], dropout: float = 0.0):
         super().__init__()
-        layers, d = [], obs_dim
-        for h in hidden:
-            layers += [nn.Linear(d, h), nn.ReLU()]
-            d = h
+        layers, d = mlp_layers(obs_dim, hidden, dropout)
         layers.append(nn.Linear(d, n_actions))
         self.net = nn.Sequential(*layers)
 
@@ -150,14 +179,11 @@ class QNetwork(nn.Module):
 
 class DuelingQNetwork(nn.Module):
     """Dueling head: shared ReLU MLP trunk, value head (1) and advantage head (n_actions);
-    Q = V + A - mean_a(A)."""
+    Q = V + A - mean_a(A). Dropout (if dropout > 0) after every hidden ReLU of the trunk."""
 
-    def __init__(self, obs_dim: int, n_actions: int, hidden: list[int]):
+    def __init__(self, obs_dim: int, n_actions: int, hidden: list[int], dropout: float = 0.0):
         super().__init__()
-        layers, d = [], obs_dim
-        for h in hidden:
-            layers += [nn.Linear(d, h), nn.ReLU()]
-            d = h
+        layers, d = mlp_layers(obs_dim, hidden, dropout)
         self.trunk = nn.Sequential(*layers)
         self.value = nn.Linear(d, 1)
         self.advantage = nn.Linear(d, n_actions)
@@ -169,8 +195,10 @@ class DuelingQNetwork(nn.Module):
 
 
 def make_q_network(obs_dim: int, n_actions: int, cfg: "DQNConfig") -> nn.Module:
+    """The Q-network of cfg, in eval mode (DQNAgent.update switches the online net to train()
+    only for the loss forward pass)."""
     cls = DuelingQNetwork if cfg.dueling else QNetwork
-    return cls(obs_dim, n_actions, cfg.hidden)
+    return cls(obs_dim, n_actions, cfg.hidden, cfg.dropout).eval()
 
 
 class ReplayBuffer:
@@ -240,7 +268,10 @@ class DQNAgent:
         self.q_target = make_q_network(self.obs_dim, self.n_actions, cfg).to(self.device)
         self.q_target.load_state_dict(self.q.state_dict())
         self.q_target.requires_grad_(False)
-        self.optimizer = torch.optim.Adam(self.q.parameters(), lr=cfg.lr)
+        if cfg.weight_decay > 0:
+            self.optimizer = torch.optim.AdamW(self.q.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
+        else:
+            self.optimizer = torch.optim.Adam(self.q.parameters(), lr=cfg.lr)
         self.buffer = ReplayBuffer(cfg.buffer_size, self.obs_dim, self.rng)
         self.num_steps = 0      # env steps observed
         self.num_updates = 0    # gradient steps taken
@@ -286,7 +317,12 @@ class DQNAgent:
         next_obs = torch.as_tensor(b["next_obs"], device=dev)
         terminated = torch.as_tensor(b["terminated"], device=dev)
 
-        q_taken = self.q(obs).gather(1, action.unsqueeze(1)).squeeze(1)
+        # dropout (if any) only here; the online net is in eval mode everywhere else
+        self.q.train()
+        try:
+            q_taken = self.q(obs).gather(1, action.unsqueeze(1)).squeeze(1)
+        finally:
+            self.q.eval()
         with torch.no_grad():
             next_q_target = self.q_target(next_obs)
             if self.cfg.double:
@@ -327,7 +363,9 @@ class DQNAgent:
         to the online weights. Does not touch the global torch RNG (network init is forked).
         The saved DQNConfig restores the architecture (dueling) and the double flag; checkpoints
         written before these flags existed have no such keys and load as vanilla DQN; checkpoints
-        without obs_shape (written before windowed observations) get obs_shape = (obs_dim,)."""
+        without obs_shape (written before windowed observations) get obs_shape = (obs_dim,);
+        checkpoints without dropout / weight_decay (written before W9) load with 0.0 (the
+        DQNConfig defaults). The loaded networks are in eval mode."""
         ckpt = torch.load(Path(path), map_location="cpu", weights_only=True)
         if ckpt.get("format") != CHECKPOINT_FORMAT or ckpt.get("algo") != "dqn":
             raise ValueError(f"{path}: not a DQN checkpoint (format {ckpt.get('format')!r}, "
@@ -336,6 +374,7 @@ class DQNAgent:
         with torch.random.fork_rng(devices=[]):
             agent = cls(ckpt["obs_dim"], ckpt["n_actions"], cfg, obs_shape=ckpt.get("obs_shape"))
         agent.q.load_state_dict(ckpt["q_state_dict"])
+        agent.q.eval()
         agent.sync_target()
         agent.num_steps, agent.num_updates = int(ckpt["num_steps"]), int(ckpt["num_updates"])
         return agent

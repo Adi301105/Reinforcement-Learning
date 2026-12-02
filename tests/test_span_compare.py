@@ -1,5 +1,7 @@
 """W8 common-span comparison (src.span_compare): the cut on hand-built histories, identity at the own
-start, and an end-to-end run on tiny synthetic fold runs (parent without window, child windows=4)."""
+start, and an end-to-end run on tiny synthetic fold runs (parent without window, child windows=4).
+W9 report (--report w9): verdict rule, train − val gap from summary.json, equal-span check, no dose
+response; --no-dose-response for the W8 report."""
 
 from __future__ import annotations
 
@@ -115,3 +117,104 @@ def test_end_to_end_tiny_folds(long_loader, tmp_path):  # noqa: F811
     assert "members outside --seeds (2-3)" in w
     assert "(3 of 4 pairs, 1 skipped" in md and "### Warnings" in md
     assert "Scored hours (= history rows)" in md and len(csv) > 0
+
+
+# --- W9 report / dose-response option -------------------------------------------------------------
+
+def _crit(a_gap, b_gap, wins, pairs, a_mean, b_mean, vote_wins, vote_n, expected=45):
+    return {"a_gap": a_gap, "b_gap": b_gap, "a_wins": wins, "pairs": pairs, "pairs_expected": expected,
+            "a_mean": a_mean, "b_mean": b_mean, "ensembles": {"vote": {"a_higher": vote_wins, "n": vote_n}}}
+
+
+@pytest.mark.parametrize("c, verdict", [
+    (_crit(5.0, 6.0, 23, 45, 0.02, 0.01, 3, 4), "supported"),
+    (_crit(5.0, 6.0, 22, 45, 0.02, 0.01, 4, 4), "memorisation only"),   # 22 < 23 pairs
+    (_crit(5.0, 6.0, 30, 45, 0.01, 0.02, 4, 4), "memorisation only"),   # wins but lower mean
+    (_crit(5.0, 6.0, 30, 45, 0.02, 0.01, 2, 4), "memorisation only"),   # 2 of 4 vote sets
+    (_crit(6.0, 6.0, 30, 45, 0.02, 0.01, 4, 4), "rejected"),            # gap not lower
+    (_crit(7.0, 6.0, 10, 45, 0.00, 0.01, 0, 4), "rejected"),
+    (_crit(5.0, 6.0, 23, 44, 0.02, 0.01, 3, 4), "undecided (incomplete)"),   # a pair missing
+    (_crit(5.0, 6.0, 23, 45, 0.02, 0.01, 3, 3), "undecided (incomplete)"),   # a vote set missing
+    (_crit(float("nan"), 6.0, 23, 45, 0.02, 0.01, 3, 4), "undecided (incomplete)"),   # a train Sharpe missing
+])
+def test_w9_verdict_rule(c, verdict):
+    v = sc.w9_verdict(c, 4)
+    assert v["verdict"] == verdict and v["need_wins"] == c["pairs"] // 2 + 1 and v["need_sets"] == 3
+    if c["pairs"] == 45:
+        assert v["need_wins"] == 23
+
+
+@pytest.fixture
+def w9_root(long_loader, tmp_path):  # noqa: F811
+    """Tiny fold runs: parent, a dropout child (same span), a windowed child; vote ensembles s0-1."""
+    root = tmp_path / "wft"
+    fs = tiny_fold_set()
+    parent, child, win = tiny_cfg("par"), tiny_cfg("drop"), tiny_cfg("win")
+    child["agent"]["dropout"] = 0.2
+    win["env"]["windows"] = 4
+    for k in (1, 2):
+        for cfg in (parent, child, win):
+            for seed in (0, 1):
+                assert train.run(folds.derive_fold_config(cfg, fs, k), seed, out=root / f"fold{k}",
+                                 verbose=False)["status"] == "ok"
+            ensemble_eval.evaluate_config(root / f"fold{k}" / cfg["name"], "final", verbose=False,
+                                          seeds=[0, 1], mode="vote")
+    return root
+
+
+def test_w9_report_end_to_end(w9_root):
+    root = w9_root
+    md, csv, results = sc.build(root, "par", ["drop", "win"][:1], seeds=(0, 1), sets=((0, 1),), report="w9")
+    assert len(results) == 1 and "Dose response" not in md
+    res = results[0][1]
+    singles = res["singles"]
+    # gap / train Sharpe come from summary.json; the val Sharpe in the gap is the verified replayed one
+    for _, r in singles.iterrows():
+        s = json.loads((root / f"fold{r['fold']}" / r["config"] / f"seed{r['seed']}" / "summary.json").read_text())
+        assert r["final_train_sharpe"] == s["final_train_sharpe"]
+        assert r["train_val_gap"] == s["final_train_sharpe"] - s["final_val_sharpe"]
+        assert r["sharpe"] == s["final_val_sharpe"]
+    # equal spans: the cut is the identity
+    common = singles[singles["cut"] == "common"].drop(columns="cut").reset_index(drop=True)
+    uncut = singles[singles["cut"] == "uncut"].drop(columns="cut").reset_index(drop=True)
+    pd.testing.assert_frame_equal(common, uncut)
+    assert (res["spans"]["start_a"] == res["spans"]["start_b"]).all()
+    c = sc.criteria(res)
+    for key, cfg in (("a", "drop"), ("b", "par")):
+        own = common[common["config"] == cfg]
+        assert c[f"{key}_gap"] == pytest.approx(own["train_val_gap"].mean(), rel=1e-12)
+        assert c[f"{key}_gap_std"] == pytest.approx(own["train_val_gap"].std(ddof=1), rel=1e-12)
+        assert c[f"{key}_train_sharpe"] == pytest.approx(own["final_train_sharpe"].mean(), rel=1e-12)
+    v = sc.w9_verdict(c, 1)
+    assert v["complete"] and v["verdict"] in ("supported", "memorisation only", "rejected")
+    assert "# W9 regularisation vs memorisation" in md and "W8" not in md
+    assert "train − val Sharpe gap" in md and "mean final train Sharpe" in md
+    assert f"**Verdict: {v['verdict']}**" in md and "W9 overall" in md
+    assert "Mean final val n_trades" in md and "| vote | s0-1 |" in md
+    assert {"final_train_sharpe", "train_val_gap"} <= set(csv.columns)
+
+
+def test_w9_report_rejects_unequal_spans_and_w8_default_unchanged(w9_root):
+    root = w9_root
+    with pytest.raises(ValueError, match="equal val spans"):
+        sc.build(root, "par", ["win"], seeds=(0, 1), sets=((0, 1),), report="w9")
+    with pytest.raises(ValueError, match="unknown report"):
+        sc.build(root, "par", ["win"], seeds=(0, 1), sets=((0, 1),), report="w10")
+    # W8 default: dose response with 2 children, no W9 columns; --no-dose-response drops only that section
+    md, csv, results = sc.build(root, "par", ["drop", "win"], seeds=(0, 1), sets=((0, 1),))
+    assert [t for t, _ in results][-1] == "Dose response (win vs drop)" and len(results) == 3
+    assert "train_val_gap" not in csv.columns and "Verdict" not in md
+    md2, csv2, results2 = sc.build(root, "par", ["drop", "win"], seeds=(0, 1), sets=((0, 1),), dose_response=False)
+    assert len(results2) == 2 and "Dose response" not in md2
+    assert md2 + "\n" == md[:md.index("## Dose response")]  # the same report without its last section
+    pd.testing.assert_frame_equal(csv2, csv[csv["comparison"] != "win vs drop"].reset_index(drop=True))
+
+
+def test_cli_report_and_dose_options(w9_root, tmp_path, capsys):
+    out = tmp_path / "w9.md"
+    assert sc.main(["--root", str(w9_root), "--parent", "par", "--children", "drop", "--seeds", "0", "1",
+                    "--report", "w9", "--out", str(out)]) == 0
+    assert out.read_text().startswith("# W9 regularisation vs memorisation")
+    assert sc.main(["--root", str(w9_root), "--parent", "par", "--children", "drop", "win", "--seeds", "0", "1",
+                    "--no-dose-response"]) == 0
+    assert "Dose response" not in capsys.readouterr().out

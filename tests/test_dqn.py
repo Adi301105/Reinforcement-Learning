@@ -413,3 +413,188 @@ def test_cartpole_plot_suptitle_names_the_algo(tmp_path, flags, label):
     assert fig._suptitle.get_text() == f"{label} on CartPole-v1"
     assert [ax.get_title() for ax in fig.axes][0].startswith("Training episode return")
     assert (tmp_path / "lc.png").exists()
+
+
+# --- W9 regularisation: dropout / weight decay -------------------------------------------------
+
+@pytest.mark.parametrize("bad", [{"dropout": -0.1}, {"dropout": 1.0}, {"dropout": 1.5},
+                                 {"weight_decay": -1e-4}, {"weight_decay": float("inf")}])
+def test_invalid_regularisation_values_raise(bad):
+    with pytest.raises(ValueError, match="invalid DQN config"):
+        DQNConfig.from_cfg({"agent": bad})
+
+
+@pytest.mark.parametrize("bad", [{"dropout": True}, {"weight_decay": True}, {"weight_decay": False}])
+def test_regularisation_bool_rejected(bad):
+    with pytest.raises(ValueError, match="must be a number"):
+        DQNConfig.from_cfg({"agent": bad})
+
+
+def test_regularisation_parsed_as_float():
+    c = DQNConfig.from_cfg({"agent": {"dropout": "0.2", "weight_decay": "1.0e-4"}})
+    assert (c.dropout, c.weight_decay) == (0.2, 1e-4) and type(c.dropout) is float and type(c.weight_decay) is float
+    d = DQNConfig.from_cfg({"agent": {}})
+    assert (d.dropout, d.weight_decay) == (0.0, 0.0)
+
+
+@pytest.mark.parametrize("dueling", [False, True])
+def test_defaults_no_dropout_module_and_plain_adam(dueling):
+    agent = make_agent(dueling=dueling)
+    for net in (agent.q, agent.q_target):
+        assert not any(isinstance(m, torch.nn.Dropout) for m in net.modules())
+    assert type(agent.optimizer) is torch.optim.Adam
+    assert agent.optimizer.defaults["weight_decay"] == 0
+    keys = list(agent.q.state_dict())
+    if dueling:
+        assert keys == ["trunk.0.weight", "trunk.0.bias", "trunk.2.weight", "trunk.2.bias", "value.weight",
+                        "value.bias", "advantage.weight", "advantage.bias"]
+    else:
+        assert keys == ["net.0.weight", "net.0.bias", "net.2.weight", "net.2.bias", "net.4.weight", "net.4.bias"]
+
+
+@pytest.mark.parametrize("dueling", [False, True])
+def test_dropout_after_every_hidden_relu_and_adamw(dueling):
+    agent = make_agent(dueling=dueling, hidden=[16, 8, 4], dropout=0.3, weight_decay=1e-4)
+    seq = agent.q.trunk if dueling else agent.q.net
+    mods = list(seq)
+    relus = [i for i, m in enumerate(mods) if isinstance(m, torch.nn.ReLU)]
+    assert len(relus) == 3
+    for i in relus:
+        assert isinstance(mods[i + 1], torch.nn.Dropout) and mods[i + 1].p == 0.3
+    assert sum(isinstance(m, torch.nn.Dropout) for m in agent.q.modules()) == 3
+    assert type(agent.optimizer) is torch.optim.AdamW
+    assert agent.optimizer.defaults["weight_decay"] == 1e-4 and agent.optimizer.defaults["lr"] == agent.cfg.lr
+    # weight decay alone: AdamW, no dropout; dropout alone: Adam
+    assert type(make_agent(weight_decay=1e-4).optimizer) is torch.optim.AdamW
+    assert type(make_agent(dropout=0.3).optimizer) is torch.optim.Adam
+
+
+def _filled_dropout_agent(double=False, dueling=True, p=0.5):
+    agent = make_agent(obs_dim=7, n_actions=5, learning_starts=0, batch_size=16, double=double, dueling=dueling,
+                       dropout=p)
+    rng = np.random.default_rng(4)
+    for _ in range(40):
+        agent.observe(rng.normal(size=7), int(rng.integers(5)), float(rng.normal()), rng.normal(size=7), False)
+    return agent
+
+
+@pytest.mark.parametrize("double", [False, True])
+def test_dropout_off_in_every_action_path(double):
+    agent = _filled_dropout_agent(double=double)
+    assert agent.num_updates == 40
+    assert not agent.q.training and not agent.q_target.training  # back to eval after update
+    obs = np.random.default_rng(5).normal(size=(100, 7)).astype(np.float32)
+    torch_state = torch.get_rng_state()
+    q1 = np.stack([agent.q_values(o) for o in obs])
+    q2 = np.stack([agent.q_values(o) for o in obs])
+    assert np.array_equal(q1, q2)  # deterministic: no dropout
+    with torch.no_grad():
+        agent.q.eval()
+        ref = agent.q(torch.as_tensor(obs)).numpy()
+    np.testing.assert_allclose(q1, ref, rtol=1e-6, atol=1e-6)
+    greedy = ref.argmax(axis=1).tolist()
+    assert [agent.choose_action_eval(o) for o in obs] == greedy
+    assert [agent.greedy_action(o) for o in obs] == greedy
+    assert [agent.act(o, explore=False) for o in obs] == greedy
+    assert torch.equal(torch.get_rng_state(), torch_state)  # dropout masks would draw from the torch RNG
+    # the same in train mode differs (dropout really is in the network)
+    agent.q.train()
+    with torch.no_grad():
+        assert not np.array_equal(agent.q(torch.as_tensor(obs)).numpy(), ref)
+    agent.q.eval()
+
+
+def test_dropout_only_in_the_loss_forward_pass(monkeypatch):
+    """update(): the online forward on obs runs in train mode; Double DQN's argmax over next_obs and
+    the target network run in eval mode; the online net is in eval mode afterwards."""
+    agent = _filled_dropout_agent(double=True)
+    modes = []
+    for name in ("q", "q_target"):
+        net = getattr(agent, name)
+        orig = net.forward
+        monkeypatch.setattr(net, "forward", lambda x, _o=orig, _n=name, _net=net: (modes.append((_n, _net.training)), _o(x))[1])
+    agent.update()
+    assert modes == [("q", True), ("q_target", False), ("q", False)]
+    assert not agent.q.training
+    modes.clear()
+    agent.q_values(np.zeros(7, np.float32))
+    agent.act(np.zeros(7, np.float32), explore=True)
+    assert modes and all(not training for _, training in modes)
+
+
+def test_dropout_mode_restored_when_forward_raises(monkeypatch):
+    agent = _filled_dropout_agent()
+    monkeypatch.setattr(agent.q, "forward", lambda x: (_ for _ in ()).throw(RuntimeError("boom")))
+    with pytest.raises(RuntimeError, match="boom"):
+        agent.update()
+    assert not agent.q.training
+
+
+def test_dropout_and_weight_decay_train_on_cartpole():
+    set_seed(0)
+    agent = make_agent(seed=0, learning_starts=50, target_update=100, eps_decay_steps=200, dueling=True,
+                       dropout=0.2, weight_decay=1e-4)
+    logs = train_dqn(agent, gym.make("CartPole-v1"), 400, seed=0, log_every=100)
+    assert agent.num_updates == 400 - 50 + 1
+    assert all(math.isfinite(r["loss"]) and math.isfinite(r["q_mean"]) for r in logs["train"][1:])
+    assert not agent.q.training and not agent.q_target.training
+
+
+def test_dropout_weight_decay_save_load_roundtrip(tmp_path):
+    agent = _filled_dropout_agent(p=0.25)
+    agent.cfg = DQNConfig(**{**agent.cfg.__dict__, "weight_decay": 1e-4})  # recorded in the checkpoint
+    agent.save(tmp_path / "m.pt")
+    loaded = DQNAgent.load(tmp_path / "m.pt")
+    assert loaded.cfg == agent.cfg and (loaded.cfg.dropout, loaded.cfg.weight_decay) == (0.25, 1e-4)
+    assert sum(isinstance(m, torch.nn.Dropout) for m in loaded.q.modules()) == 2
+    assert not loaded.q.training and not loaded.q_target.training
+    assert same_weights(loaded.q, agent.q)
+    obs = np.random.default_rng(6).normal(size=(100, 7)).astype(np.float32)
+    assert [loaded.choose_action_eval(o) for o in obs] == [agent.choose_action_eval(o) for o in obs]
+    assert np.array_equal(np.stack([loaded.q_values(o) for o in obs]), np.stack([agent.q_values(o) for o in obs]))
+
+
+def test_old_checkpoint_without_regularisation_loads_with_zero(tmp_path):
+    agent = make_agent(obs_dim=7, n_actions=5, dueling=True)
+    agent.save(tmp_path / "new.pt")
+    ckpt = torch.load(tmp_path / "new.pt", weights_only=True)
+    del ckpt["config"]["dropout"], ckpt["config"]["weight_decay"]  # written before W9
+    torch.save(ckpt, tmp_path / "old.pt")
+    loaded = DQNAgent.load(tmp_path / "old.pt")
+    assert (loaded.cfg.dropout, loaded.cfg.weight_decay) == (0.0, 0.0) and loaded.cfg == agent.cfg
+    assert not any(isinstance(m, torch.nn.Dropout) for m in loaded.q.modules())
+    assert not loaded.q.training
+    obs = np.random.default_rng(3).normal(size=(100, 7)).astype(np.float32)
+    assert [loaded.choose_action_eval(o) for o in obs] == [agent.choose_action_eval(o) for o in obs]
+
+
+def test_resolved_config_omits_default_regularisation(tmp_path):
+    """Default runs write config.yaml exactly as before W9 (old and new seeds of one config stay
+    ensemble-compatible); set values are written and read back."""
+    from src.train import resolve_config
+    base = small_cfg()
+    base["train"] = {"total_steps": 100, "eval_every": 50}
+    r = resolve_config(base, 0, tmp_path)
+    assert "dropout" not in r["agent"] and "weight_decay" not in r["agent"]
+    assert DQNConfig.from_cfg(r).dropout == 0.0
+    r2 = resolve_config({**base, "agent": {**base.get("agent", {}), "dropout": 0.2, "weight_decay": 1e-4}}, 0, tmp_path)
+    assert (r2["agent"]["dropout"], r2["agent"]["weight_decay"]) == (0.2, 1e-4)
+    assert DQNConfig.from_cfg(r2).dropout == 0.2
+
+
+def test_ensemble_of_dropout_members_is_deterministic(tmp_path):
+    from src.agents.ensemble import EnsembleAgent
+    paths = []
+    for seed in (0, 1, 2):
+        agent = make_agent(obs_dim=7, n_actions=5, seed=seed, learning_starts=0, batch_size=16, dueling=True,
+                           dropout=0.5)
+        rng = np.random.default_rng(seed)
+        for _ in range(20):
+            agent.observe(rng.normal(size=7), int(rng.integers(5)), float(rng.normal()), rng.normal(size=7), False)
+        agent.save(tmp_path / f"m{seed}.pt")
+        paths.append(tmp_path / f"m{seed}.pt")
+    obs = np.random.default_rng(7).normal(size=(50, 7)).astype(np.float32)
+    for mode in ("mean_q", "vote"):
+        ens = EnsembleAgent.from_paths(paths, mode=mode)
+        assert [ens.choose_action_eval(o) for o in obs] == [ens.choose_action_eval(o) for o in obs]
+        assert np.array_equal(np.stack([ens.q_values(o) for o in obs]), np.stack([ens.q_values(o) for o in obs]))

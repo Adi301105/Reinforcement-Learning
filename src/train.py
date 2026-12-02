@@ -18,8 +18,8 @@ One run = one config x one seed, on CPU with one thread. Steps:
 4. Stop early with status "diverged" if a gradient step returns a non-finite loss or mean Q.
 
 Run directory runs/<cfg.name>/seed<k>/:
-- config.yaml       fully resolved config (all DQNConfig values, seed, train.select_metric,
-                    train.log_every); data.normalizer_path points to this run's normalizer.json,
+- config.yaml       fully resolved config (all DQNConfig values except dropout / weight_decay when
+                    they are 0, seed, train.select_metric, train.log_every); data.normalizer_path points to this run's normalizer.json,
                     so make_env(cfg, "eval") works from it. The path is relative to the repo
                     root if the run dir is inside the repo (make_env resolves it against the
                     repo root, whatever the CWD), else absolute.
@@ -112,6 +112,9 @@ KIND_ORDER = {"episode": 0, "train": 1, "eval": 2, "final_eval": 3}
 
 # --- config ----------------------------------------------------------------------------------
 
+OPTIONAL_AGENT_KEYS = ("dropout", "weight_decay")  # DQNConfig fields omitted from config.yaml when 0.0
+
+
 def select_metric_of(cfg: dict) -> str:
     metric = cfg.get("train", {}).get("select_metric", "excess_return")
     if metric not in SELECT_METRICS:
@@ -132,6 +135,12 @@ def resolve_config(cfg: dict, seed: int, run_dir: Path) -> dict:
     dqn = DQNConfig.from_cfg(cfg, seed=seed)  # validates cfg.agent
     agent_in = cfg.get("agent", {})
     fields = {k: v for k, v in dataclasses.asdict(dqn).items() if k not in ("device", "seed")}
+    # W9 regularisation keys are written only when set: a default run's config.yaml stays exactly as
+    # before they existed, so old and new seeds of one config still pass the ensembles' identical-config
+    # check (src.ensemble_eval.common_val_config). Missing keys load as 0.0 (DQNConfig defaults).
+    for k in OPTIONAL_AGENT_KEYS:
+        if fields[k] == 0.0:
+            del fields[k]
     cfg["agent"] = {"algo": "dqn", "n_step": int(agent_in.get("n_step", 1)), **fields}  # incl. double, dueling
     train.update(total_steps=total_steps, eval_every=eval_every, log_every=log_every,
                  device=dqn.device, select_metric=select)
