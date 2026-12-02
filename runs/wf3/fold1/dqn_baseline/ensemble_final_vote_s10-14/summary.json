@@ -1,0 +1,34 @@
+{
+  "config_name": "dqn_baseline",
+  "parent": null,
+  "fold": 1,
+  "fold_set": "wf3",
+  "train_start": "2025-02-17",
+  "val_start": "2026-02-17",
+  "val_end": "2026-04-17",
+  "members": [
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "mode": "vote",
+  "weights": "final",
+  "variant": "ensemble_final_vote_s10-14",
+  "status": "ok",
+  "val_portfolio_return": -0.1573310095570858,
+  "val_market_return": 0.09111756146023975,
+  "val_excess_return": -0.24844857101732554,
+  "val_sharpe": -1.62509670433601,
+  "val_max_drawdown": 0.25876229261279926,
+  "val_n_trades": 910,
+  "val_time_in_market": 0.9477031802120142,
+  "val_action_dist": {
+    "-1": 0.5759717314487632,
+    "0": 0.052296819787985865,
+    "0.5": 0.029681978798586573,
+    "1": 0.01625441696113074,
+    "2": 0.32579505300353356
+  }
+}

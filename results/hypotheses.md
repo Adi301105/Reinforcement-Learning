@@ -106,7 +106,7 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     - `select_metric: sharpe` leaves the final weights identical to `dqn_dueling`, as it should; its best checkpoint differs only in fold 2.
     - **No single config's final weights reliably beat always-flat or buy & hold.** The pair counts sit near chance.
   - **Best checkpoints average +12% to +36% excess.** These are selected on the same val windows, so they are optimistic (W1).
-  - **The seed ensemble (mean Q of the 5 final weights) is the most promising signal.** The `dqn_baseline` ensemble gets **+17.2 / +26.1 / +7.7%** excess (Sharpe 2.38 / 1.91 / 0.32), so it beats always-flat and buy & hold in **all 3 folds**. Its individual seeds average +0.8%. No other config's ensemble is positive in all folds; `dqn_dueling`'s is +39.1 / +1.2 / −18.5%.
+  - **The seed ensemble (mean Q of the 5 final weights) is the most promising signal.** *(Superseded by W7: this did not replicate with seeds 5–14; see W7.)* The `dqn_baseline` ensemble gets **+17.2 / +26.1 / +7.7%** excess (Sharpe 2.38 / 1.91 / 0.32), so it beats always-flat and buy & hold in **all 3 folds**. Its individual seeds average +0.8%. No other config's ensemble is positive in all folds; `dqn_dueling`'s is +39.1 / +1.2 / −18.5%.
   - **Caveat:** this is only 3 folds. It should be confirmed, for example with more folds or more seeds per ensemble, before it is relied on.
 
 ### W7. Seed ensembling reduces policy variance
@@ -132,6 +132,23 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     2. **Disjoint 5-seed agreement:** the mean of the three disjoint 5-seed gaps |s0-4 − s5-9|, |s0-4 − s10-14| and |s5-9 − s10-14| is compared with the mean absolute pairwise difference between single seeds. Supported if it is clearly smaller, e.g. under half.
     3. **10 seeds vs 5:** |s5-14 − s0-4|, which shares no seeds, is compared with the mean disjoint 5-vs-5 gap from (2). Supported if it is smaller in most folds.
     4. **Mode:** mean-Q vs vote on fold-mean excess and on the number of positive folds.
+- **Result (wf3, seeds 5–14 trained at e42b3e7; full tables in `results/ensembles_wf3.md`).**
+  - **W7 is not supported for `dqn_baseline`. W6's +17% baseline ensemble was a lucky draw.**
+    - The two disjoint 5-seed ensembles get **−11.4%** (s5-9) and **−14.9%** (s10-14) fold-mean excess, against +17.0% for s0-4. The 10-seed ensemble (s5-14) gets **−20.0%**.
+    - The single seeds were lucky as well: seeds 0–4 average +0.8%, seeds 5–9 −11.8%, seeds 10–14 −7.6%. Over all 15 seeds: −6.2 ± 10.1%.
+    - **Criterion 1 (ensemble gain):** positive in 6/12 cells (mean-Q) and 2/12 (vote). Fails.
+    - **Criterion 2 (disjoint agreement):** the disjoint 5-seed gaps are 23–32 pp per fold (mean-Q), *larger* than the single-seed pairwise differences of 11–26 pp. Fails.
+    - **Criterion 3 (10 vs 5 seeds):** the 10-seed ensemble is closer than a typical 5-vs-5 gap in 0/3 folds for both modes. Fails.
+  - **W7 is partly supported for Dueling + γ 0.999.**
+    - **Criterion 1:** ensemble gain is positive in 7/12 cells (mean-Q) and **9/12** (vote). Fold-mean excess is +1.7 / +10.9 / −0.7 / +0.2% for s0-4 / s5-9 / s10-14 / s5-14 with mean-Q, and **+5.0 / +11.1 / +9.2 / +6.0%** with vote. Its single seeds average −1.9 ± 8.9%.
+    - **Criterion 2:** the disjoint 5-seed gaps (mean of the 3) are 8–17 pp per fold with mean-Q and 7–26 pp with vote, against single-seed pairwise differences of 15–26 pp. They are smaller in most folds but not under half. On the fold mean they are 7.7 pp (mean-Q) and **4.1 pp (vote)** against 10.4 pp, so vote passes "under half" there.
+    - **Criterion 3:** |s5-14 − s0-4| is below the mean disjoint gap in 2/3 folds (mean-Q) and 1/3 (vote). Mixed.
+    - **Decision-rule check (wf3, not the confirmation):** these variants are positive in ≥ 2/3 folds and above always-flat (+2.5%) on the fold mean: s0-4 vote, s5-9 mean-Q, s5-9 vote, s10-14 vote and s5-14 vote. The 10-seed mean-Q (+0.2%) fails.
+  - **Mode (criterion 4):** no universal winner. For `dqn_baseline`, mean-Q beats vote in every seed set. For γ 0.999, vote is at least as good as mean-Q in 4/4 seed sets (fold mean).
+  - **Conclusion:**
+    - Seed variance is so large that 5 seeds are not enough to rank configs or ensembles; even 5-seed *ensembles* of the same config disagree by 20–30 pp.
+    - Ensembling helps a config whose single seeds are near zero (γ 0.999, especially with vote). It does not rescue the baseline.
+    - Until the features and rewards change the picture, Dueling + γ 0.999 with a vote ensemble is the most consistent variant on wf3. It is still only modestly above always-flat (+5 to +11% vs +2.5% fold mean), with fold 3 often negative.
 
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
