@@ -392,6 +392,19 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     4. **Neither passes (fallback):** **A** is submitted anyway as an *unconfirmed* agent, and this is stated plainly in the presentation.
     5. **Final training:** the final agent is retrained with `src/final.py` on 2025-08-17 → 2026-08-17 with the same config, seeds 0–9, vote, 300k steps. Then there is exactly one `src/run_eval.py` run.
     6. **After the cf3 results:** nothing is tuned, added or re-selected.
+  - **CONFIRMATION RESULT (cf3, run at 928ef37; `results/cf3_confirmation.md`): both candidates FAIL, so case 4 applies. The final agent is A (Dueling + γ 0.999, 10-seed vote, seeds 0–9), submitted as UNCONFIRMED.**
+
+    | | c1 | c2 | c3 | Mean | Rule 1 (> always-flat +16.1%) | Rule 2 (> 0 in ≥ 2/3) |
+    |---|---|---|---|---|---|---|
+    | Market (buy & hold) | −7.7% | −19.2% | −21.3% | −16.1% | | |
+    | Always-flat excess | +7.7% | +19.2% | +21.3% | +16.1% | | |
+    | **A** vote excess | −38.4% | +41.5% | −10.7% | −2.5% | fails | fails (1/3) |
+    | **B** vote excess | −24.1% | −14.6% | −20.4% | −19.7% | fails | fails (0/3) |
+
+    - **cf3 was a falling market:** BTC fell in all three windows (−16% on average), so staying flat beat buy & hold by 16 points. Neither agent came close.
+    - **A** is very unstable from fold to fold (+41.5% in c2, −38.4% in c1, with 1,094 trades and a 52% drawdown). Its single seeds average +2.3%.
+    - **B**, the best config on wf3, is negative in every fold (single seeds −7.7% on average), even though it trades little (221 trades per fold). Its wf3 advantage did not carry over. This fits the warning recorded when it was declared: it was the best of 8 comparisons on reused folds.
+    - Nothing is tuned or re-selected after these results (rule 6).
   - At most **3**, each fully specified in advance: the config file, seeds, ensemble type (e.g. 10-seed mean-Q of final weights) and training steps. They are written into this file with a commit hash *before* the run.
   - Nothing is tuned after the cf3 results are seen.
 - **Decision rule, for each candidate on its pre-declared variant (final weights or ensemble):**
