@@ -342,7 +342,7 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - **None of the rewards changes the outcome.** All three move the behaviour they aim at only a little, or in the wrong direction:
     - **Excess reward:** cuts the short share only a little (46 → 40%), *raises* trading (603 → 757), and loses all 4 vote sets.
     - **Trade penalty:** at 5 × the fee, reduces trades by only 10% (603 → 544). It is far weaker than dropout's 8× (W9/W10).
-    - **Drawdown penalty:** has the clearest behavioural effect. The short share drops from 46% to 26%, max drawdown falls from 22.3% to 18.0%, and the seed spread is smaller (± 11–12 vs ± 13–23 per fold). But its excess return is not higher, and its vote ensembles lose 4/4.
+    - **Drawdown penalty:** has the clearest behavioural effect. The short share drops from 46% to 26%, max drawdown falls from 22.3% to 18.0%, and the seed spread is smaller (± 10–12 vs ± 13–23 per fold). But its excess return is not higher, and its vote ensembles lose 4/4.
   - **Train − val gap:** unchanged or slightly higher (7.1 / 7.1 / 8.2 vs 6.7). The reward does not address memorisation.
   - **Leading candidates unchanged.** The constants were Ryan's fixed values and were not tuned. A larger trade penalty would be a new, separately declared change.
 
