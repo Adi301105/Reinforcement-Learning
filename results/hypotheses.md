@@ -302,6 +302,36 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     - **Dropout under clip repeats W9:** a better single-seed mean, 8× fewer trades and a much smaller gap, but not better vote ensembles (1/4).
   - **Leading candidate unchanged** under the pre-declared rules: Dueling + γ 0.999, vote ensemble. Whether to add clip5_drop02_tech as a candidate, despite the per-set rule, is an explicit decision to record here before the cf3 run if taken.
 
+### W11. The training reward, not the inputs, drives the short bias and overtrading
+- **Evidence:**
+  - **Short bias (W2):** with the plain log return the agent is paid for following the training period's drift. Wf3 policies spend about 40–57% of val hours short (parent Dueling + γ 0.999, final weights).
+  - **Overtrading (W3):** the parent makes about 600 trades per 2-month val window (W9/W10 reports), and every trade costs fees.
+  - **Drawdowns:** the reward ignores the risk path, so large equity swings cost nothing beyond their log return.
+  - **What W9/W10 showed:** dropout cuts trading 8× and helps single seeds. So the *training signal*, not only capacity or inputs, shapes the policy.
+- **Hypothesis:** a reward that removes the market drift (excess log return), charges for each position change (trade penalty), or penalises new drawdown improves final-weight val excess over the plain log return.
+- **Planned experiment (wf3 folds; seeds 0–14; final weights; val only):**
+  - **Parent:** Dueling + γ 0.999 (`dqn_dueling_gamma0999`, reward `log_return`). The W10 result named no candidate, so the parent is unchanged.
+  - **Children, one change each (`env.reward`):**
+
+    | Config | Reward (Ryan's `REWARDS`, `src/envs.py`) |
+    |---|---|
+    | `dqn_dueling_gamma0999_rexcess` | `excess_log_return`: log(pv_t / pv_t−1) − log(close_t / close_t−1) |
+    | `dqn_dueling_gamma0999_rtrade` | `log_return_trade_penalty`: log return − 5e-4 per position change |
+    | `dqn_dueling_gamma0999_rdd` | `log_return_drawdown_penalty`: log return − 1.0 × each increase of the drawdown |
+
+  - **The constants are Ryan's, fixed in `src/envs.py` before these runs** (TRADE_PENALTY 5e-4, DRAWDOWN_PENALTY 1.0). They are not tuned here. Another value would be a new reward and a new, separately declared change.
+  - **Metrics are unaffected by the reward:** everything is judged on portfolio-based val metrics (`src/metrics.py`), so rewards with different scales are compared fairly.
+  - **Report:** the W10 format. Single seeds (45 pairs), vote ensembles s0-4 / s5-9 / s10-14 / s5-14 (mean-Q secondary), per-fold results with always-flat, the train − val Sharpe gap and trades.
+    - Also reported, not criteria: the share of val hours short (W2, aimed at the excess reward), trades (W3, aimed at the trade penalty) and max drawdown (aimed at the drawdown penalty).
+- **How it's judged** (fixed before the results), each child against the parent on the same folds and seeds, final weights, val:
+  1. **Single seeds:** final val excess beats the parent in at least 23 of the 45 pairs, and the mean over folds × seeds is higher.
+  2. **Vote ensembles:** the fold-mean excess is higher than the parent's same ensemble in at least 3 of the 4 seed sets.
+  - **Verdict per child:** **better** if 1 and 2 hold; **worse** if the parent satisfies 1 and 2 against the child; **inconclusive** otherwise. Ties count for neither side.
+  - **Per reward:** **supported** if *better*.
+  - **W11 overall** is supported if at least one reward is supported.
+  - **Candidacy bar (the same as W10, strict):** a child is named a confirmation candidate only if it is *better* and its vote ensembles beat always-flat's fold mean (+2.5%) in at least 3 of the 4 seed sets.
+  - **Multiple comparisons:** 3 comparisons on a reused fold set. A candidate is still only a candidate, and is confirmed or not by the cf3 protocol.
+
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
 - **Confirmation folds (cf3):** 3 val windows of 2 months, each training on the **1 year** before its val window (calendar years, end-exclusive, UTC):
