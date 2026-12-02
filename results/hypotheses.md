@@ -174,6 +174,18 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   2. **Vote ensembles:** the fold-mean excess of s0-4, s5-9, s10-14 and s5-14 is higher than the parent's same ensembles in at least 3 of 4.
   3. **Turnover:** mean final val n_trades is lower than the parent's.
   4. **Dose response:** 72 h ≥ 24 h on criteria 1–2.
+- **Result (wf3, seeds 0–14, run at 623dcdf; `results/w8_common_span.md`, `results/ensembles_wf3_w8.md`): W8 is rejected.** On the common span vs the parent Dueling + γ 0.999:
+
+  | Criterion | win24 | win72 |
+  |---|---|---|
+  | 1. Single seeds beat parent | **15/45** pairs; mean final excess −12.4 ± 21.1% vs −1.6 ± 19.3% | **16/45**; −12.4 ± 17.6% vs −3.7 ± 18.0% |
+  | 2. Vote ensembles higher (fold mean) | **0/4** (−21.0 / −17.8 / −23.7 / −14.7% vs +1.1 / +9.0 / +10.7 / +5.7%) | **0/4** (−13.1 / −14.8 / −22.7 / −17.3% vs −3.4 / +6.8 / +10.3 / +5.6%) |
+  | 3. Turnover lower | no: 948 vs 591 trades | no: 904 vs 574 trades |
+
+  - **Criterion 4 (dose response):** 72 h beats 24 h in 20/45 single-seed pairs and 3/4 vote sets, so 72 h is slightly less bad. Both are far worse than no window.
+  - **Uncut numbers (secondary)** give the same verdicts.
+  - **Interpretation: more inputs mean more memorisation, not more signal.** Final train Sharpe rises from 5.98 (parent) to 10.12 (win24) and 9.83 (win72), and the train − val Sharpe gap nearly doubles (6.7 → 12.4 / 11.8). The same 300k steps over the same one-year path, with 168 or 504 inputs instead of 7, let the network fit the train path more closely (cf. W5). The extra history makes the agent trade *more*, not less.
+  - **Not tested here:** windows combined with regularisation, a smaller network or more varied data. Raw stacked windows of the notebook features do not help.
 
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
@@ -193,7 +205,7 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
 - **Candidates:** to be decided before the confirmation run.
   - **Current leading candidate (recorded after W7, at 372537a; not final):** Dueling + γ 0.999 (`configs/dqn_dueling_gamma0999.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
     - **Evidence on wf3:** vote ensembles get +5.0 / +11.1 / +9.2 / +6.0% fold-mean excess (s0-4 / s5-9 / s10-14 / s5-14), against always-flat +2.5%.
-    - **Still open:** the number of seeds (5 or 10) and which seeds. W8 or Ryan's features and rewards may replace this candidate. The final list (≤ 3) is fixed before the confirmation run.
+    - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
   - At most **3**, each fully specified in advance: the config file, seeds, ensemble type (e.g. 10-seed mean-Q of final weights) and training steps. They are written into this file with a commit hash *before* the run.
   - Nothing is tuned after the cf3 results are seen.
 - **Decision rule, for each candidate on its pre-declared variant (final weights or ensemble):**
