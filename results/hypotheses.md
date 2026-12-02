@@ -321,6 +321,16 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - **Current leading candidate (recorded after W7, at 372537a; not final):** Dueling + γ 0.999 (`configs/dqn_dueling_gamma0999.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
     - **Evidence on wf3:** vote ensembles get +5.0 / +11.1 / +9.2 / +6.0% fold-mean excess (s0-4 / s5-9 / s10-14 / s5-14), against always-flat +2.5%.
     - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, W9 (regularisation) was not supported, and W10 (feature sets) named no candidate, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
+  - **Explicitly declared extra candidate (recorded after W10, before any W11 run; not final):** Dueling + γ 0.999 + clip 5 + dropout 0.2 + `technical` features (`configs/dqn_dueling_gamma0999_clip5_drop02_tech.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
+    - **Why it is declared:** it has the best single-seed and vote results on wf3 so far.
+      - Single seeds: +7.6% mean final excess, above always-flat in all 3 folds (−2.1 / +13.1 / +11.8% vs −9.1 / +12.4 / +4.3%).
+      - Vote ensembles: +16.0 / +0.5 / +10.7 / +8.7% (s0-4 / s5-9 / s10-14 / s5-14), clearing the candidacy bar in 3 of 4 sets.
+      - About 100 trades per val window, against about 600 for the leading candidate.
+    - **Why it is an exception, stated openly:**
+      - The pre-declared W10 rule excludes it, because `technical` without dropout was *worse* than its parent.
+      - It was selected as the best of 8 comparisons on a fold set that has been reused many times, so its wf3 numbers are optimistic.
+      - It is declared by an explicit decision, not by the W10 rule.
+    - **Still open, as for the leading candidate:** the number of seeds and which seeds, fixed with the final list.
   - At most **3**, each fully specified in advance: the config file, seeds, ensemble type (e.g. 10-seed mean-Q of final weights) and training steps. They are written into this file with a commit hash *before* the run.
   - Nothing is tuned after the cf3 results are seen.
 - **Decision rule, for each candidate on its pre-declared variant (final weights or ensemble):**
