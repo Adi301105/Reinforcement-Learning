@@ -38,6 +38,29 @@ The report gives, per config, mean ± std over seeds of the best checkpoint and 
 weights: val excess return, val Sharpe, val trades, val share of steps short (-1), train Sharpe
 and the train − val Sharpe gap. `--summary-out` writes the per-run rows and these aggregates as CSV.
 
+### Walk-forward validation
+
+W6 in `results/hypotheses.md`: configs are compared over 3 folds (`configs/folds/wf3.yaml`, val
+windows 2026-02-17 → 04-17 → 06-17 → 08-17, UTC, end exclusive) × 5 seeds instead of one val
+window. Fold k trains on the `data.train_years` calendar years (optional config key, default 1,
+used only with `--folds`) right before its val window; folds only set the existing
+`data.train_start` / `val_start` / `val_end` keys (`src/folds.py`). Run dirs:
+`runs/wf3/fold<k>/<name>/seed<s>/`, next to the derived `runs/wf3/fold<k>/<name>/config_fold.yaml`;
+each `summary.json` also has `fold`, `fold_set`, `train_start`, `val_start`, `val_end`.
+
+```bash
+python -m src.folds --folds configs/folds/wf3.yaml --train-years 1 2   # once: download + cache every fold's data
+python -m src.sweep --configs configs/dqn_dueling.yaml configs/dqn_dueling_selsharpe.yaml \
+    configs/dqn_dueling_train2y_wf.yaml --folds configs/folds/wf3.yaml  # resumable, same flags as above
+python -m src.ensemble_eval --root runs/wf3            # 5-seed mean-Q ensemble of the final weights, val only
+python -m src.walkforward_report --root runs/wf3 --out results/walkforward_wf3.md --csv results/walkforward_wf3.csv
+```
+
+The report gives per config the final-weight (and best-checkpoint) val excess return and Sharpe
+as mean ± std over folds × seeds and per fold, the number of (fold, seed) pairs beating the parent
+(`parent` from the summaries, override with `--parent-map child=parent`), trades, share short,
+the train − val Sharpe gap, the ensemble per fold and the market return per fold.
+
 ## CPU vs MPS benchmark
 
 `python -m src.bench` (raw numbers in `results/benchmark.csv`; `--quick` runs a smoke test and writes the gitignored `results/benchmark_quick.csv` instead). Medians of 3 timed repeats after warm-up (except parallel scaling, see below); MPS timings end with `torch.mps.synchronize()`.

@@ -4,7 +4,9 @@
 
 One run = one config x one seed, on CPU with one thread. Steps:
 1. Build the train and val envs with make_env (before training; see train_dqn on warnings) and
-   assert that neither reaches EVAL_START (2026-08-17 UTC). The eval split is never built here.
+   assert that neither reaches EVAL_START (2026-08-17 UTC), that the train data lies in
+   [data.train_start, data.val_start) and the val data in [data.val_start, data.val_end)
+   (check_split_bounds; this also covers every walk-forward fold). The eval split is never built.
 2. Train DQN (DQNConfig.from_cfg) for cfg.train.total_steps env steps. Every cfg.train.eval_every
    env steps: one greedy val episode (run_episode; the val env starts flat and runs the full
    split) -> compute_metrics.
@@ -43,7 +45,13 @@ Run directory runs/<cfg.name>/seed<k>/:
                     and final_train_* (the same metrics for one greedy episode over the whole train
                     split, see train_split_metrics; null if there is no such checkpoint), best_step,
                     final_step, select_metric, git_commit + git_dirty, total_steps (= steps
-                    actually trained) and total_steps_planned. Non-finite numbers become null.
+                    actually trained) and total_steps_planned; fold / fold_set (walk-forward
+                    configs written by src.sweep --folds, else null) and the data dates
+                    train_start / val_start / val_end. Non-finite numbers become null.
+
+Walk-forward configs (src/folds.py) are ordinary configs with two extra top-level keys,
+fold (1-based) and fold_set, which are copied into config.yaml and summary.json; data.train_years
+is used only by the fold expansion and is ignored here.
 
 Status: "ok"; "diverged" (training stopped, summary still written; final_val_* null);
 "failed" (any exception: summary.json with the error in notes, then the exception is re-raised,
@@ -73,6 +81,7 @@ import datetime as dt
 import json
 import math
 import shutil
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -85,7 +94,7 @@ import yaml
 from src.agents.dqn import DQNAgent, DQNConfig, train_dqn
 from src.envs import make_env
 from src.metrics import METRIC_KEYS, compute_metrics, position_key, run_episode
-from src.run_summary import SUMMARY_METRICS, git_info, summary_template
+from src.run_summary import SUMMARY_METRICS, fold_fields, git_info, make_run_id, summary_template
 from src.splits import EVAL_START, get_splits, save_norm_stats
 from src.utils import set_seed
 
@@ -194,6 +203,24 @@ def check_no_eval_data(envs: dict) -> None:
             raise AssertionError(f"{split} env data reaches the eval period: max {idx.max()} >= {limit}")
 
 
+def _naive_utc(value) -> pd.Timestamp:
+    ts = pd.Timestamp(str(value))
+    return ts.tz_convert("UTC").tz_localize(None) if ts.tz is not None else ts
+
+
+def check_split_bounds(envs: dict, cfg: dict) -> None:
+    """Hard rule for every (walk-forward) fold: train data in [train_start, val_start), val data in
+    [val_start, val_end), so train ends before val starts. Env indexes are naive UTC."""
+    data = cfg["data"]
+    bounds = {"train": (_naive_utc(data["train_start"]), _naive_utc(data["val_start"])),
+              "val": (_naive_utc(data["val_start"]), _naive_utc(data["val_end"]))}
+    for split, env in envs.items():
+        lo, hi = bounds[split]
+        idx = env.unwrapped.df.index
+        if not (idx.min() >= lo and idx.max() < hi):
+            raise AssertionError(f"{split} env data [{idx.min()}, {idx.max()}] is not inside [{lo}, {hi})")
+
+
 # --- metrics helpers -------------------------------------------------------------------------
 
 def flat_metrics(m: dict, positions) -> dict:
@@ -272,8 +299,19 @@ def train_split_metrics(agent, cfg: dict, seed: int) -> dict:
     eval_cfg = {**cfg, "env": {**cfg["env"], "max_episode_duration": "max"}}
     env = make_env(eval_cfg, "train")
     check_no_eval_data({"train": env})
+    check_split_bounds({"train": env}, cfg)
     set_seed(seed)
     return compute_metrics(run_episode(agent, env))
+
+
+def warn_train_years_without_fold(cfg: dict) -> None:
+    """data.train_years is used only by the walk-forward fold expansion (src.sweep --folds); a
+    plain run keeps data.train_start, so say so if the key asks for something else."""
+    years = (cfg.get("data") or {}).get("train_years", 1)
+    if cfg.get("fold") is None and years != 1:
+        print(f"warning: {cfg.get('name')}: data.train_years = {years!r} is used only with src.sweep --folds; "
+              f"this non-fold run keeps data.train_start = {cfg['data'].get('train_start')}",
+              file=sys.stderr, flush=True)
 
 
 # --- the run ---------------------------------------------------------------------------------
@@ -286,15 +324,17 @@ def run(cfg: dict, seed: int, out="runs", overwrite: bool = False, verbose: bool
     t0 = time.perf_counter()
     commit, dirty = git_info()
     agent_cfg = cfg.get("agent", {})
+    warn_train_years_without_fold(cfg)
+    folds_ = fold_fields(cfg)
     summary: dict[str, Any] = summary_template(
-        run_id=f"{cfg['name']}_seed{seed}", config_name=cfg["name"], parent=cfg.get("parent"),
+        run_id=make_run_id(cfg["name"], seed, folds_["fold"], folds_["fold_set"]), config_name=cfg["name"], parent=cfg.get("parent"),
         group=cfg.get("group"), change=cfg.get("change"), algo=agent_cfg.get("algo", "dqn"),
         seed=seed, git_commit=commit, git_dirty=dirty,
         timestamp=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         device=cfg.get("train", {}).get("device", "cpu"),
         total_steps=0, total_steps_planned=cfg.get("train", {}).get("total_steps"),
         status="failed", notes="", select_metric=cfg.get("train", {}).get("select_metric", "excess_return"),
-        n_evals=0, n_episodes=0)
+        n_evals=0, n_episodes=0, **folds_)
     try:
         resolved = resolve_config(cfg, seed, run_dir)
         summary.update(select_metric=resolved["train"]["select_metric"], device=resolved["train"]["device"],
@@ -306,6 +346,7 @@ def run(cfg: dict, seed: int, out="runs", overwrite: bool = False, verbose: bool
         set_seed(seed)
         train_env, val_env = make_env(resolved, "train"), make_env(resolved, "val")
         check_no_eval_data({"train": train_env, "val": val_env})
+        check_split_bounds({"train": train_env, "val": val_env}, resolved)
         if resolved["data"].get("normalize", False):
             stats = get_splits(resolved)["train"].attrs["norm_stats"]
             save_norm_stats(stats, run_dir / "normalizer.json")

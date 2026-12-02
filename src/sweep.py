@@ -3,6 +3,7 @@
     .venv/bin/python -m src.sweep --configs configs/a.yaml [configs/b.yaml ...] [--seeds 0 1 ...]
         [--workers 16] [--out runs] [--overwrite] [--timeout SECONDS] [--summary-out path.csv]
     .venv/bin/python -m src.sweep --configs ... --report-only [--summary-out path.csv]
+    .venv/bin/python -m src.sweep --configs ... --folds configs/folds/wf3.yaml [...]   (walk-forward)
 
 Jobs = every config x its `seeds` list (or --seeds for all configs). Two configs with the same
 `name` are an error (they would share run directories).
@@ -12,6 +13,14 @@ SUBPROCESS from the repo root with OMP_NUM_THREADS = MKL_NUM_THREADS = OPENBLAS_
 at most --workers at a time (default 16, see the README benchmark). Its stdout + stderr go to
 <out>/<name>/seed<k>/sweep.log (written next to the run dir while the job runs, because train.py
 recreates the run dir, and moved into it at the end; overwritten on every attempt).
+
+Walk-forward (--folds, see src/folds.py): jobs = config x fold x seed. For each (config, fold k)
+the sweep writes a derived config <out>/<fold_set>/fold<k>/<name>/config_fold.yaml (a copy of
+the config with data.train_start / val_start / val_end of that fold, the same name, and top-level
+fold: k, fold_set) and runs src.train on it with --out <out>/<fold_set>/fold<k>, so the run dirs
+are <out>/<fold_set>/fold<k>/<name>/seed<s>/. Skip / resume / failed handling is the same per run
+dir. Two configs with the same name are still an error. Without --folds nothing changes (a
+config's data.train_years is then ignored; the sweep prints a warning if it is not 1).
 
 Resumable: a run whose summary.json has status "ok" or "diverged" is skipped unless
 --overwrite. Status "failed", no summary.json or no run dir -> the job runs (train.py replaces
@@ -56,7 +65,8 @@ from typing import Callable
 import pandas as pd
 import yaml
 
-from src.run_summary import git_info, summary_template
+from src.folds import derive_fold_config, load_fold_set, train_years_of
+from src.run_summary import fold_fields, git_info, make_run_id, summary_template
 
 ROOT = Path(__file__).resolve().parent.parent
 COMPLETED = ("ok", "diverged")       # same as src.train.COMPLETED (not imported: no torch here)
@@ -86,9 +96,27 @@ class Job:
     change: str | None = None
     algo: str | None = None
     total_steps_planned: int | None = None
+    fold: int | None = None
+    fold_set: str | None = None
+    train_start: str | None = None
+    val_start: str | None = None
+    val_end: str | None = None
+
+    @property
+    def subdir(self) -> Path:
+        """Where this job's runs live below --out: "" or <fold_set>/fold<k>."""
+        return Path(self.fold_set, f"fold{self.fold}") if self.fold is not None else Path()
+
+    def out_dir(self, out: Path) -> Path:
+        """The --out passed to src.train."""
+        return Path(out) / self.subdir
 
     def run_dir(self, out: Path) -> Path:
-        return Path(out) / self.name / f"seed{self.seed}"
+        return self.out_dir(out) / self.name / f"seed{self.seed}"
+
+    @property
+    def label(self) -> str:
+        return f"{self.name} fold{self.fold} seed{self.seed}" if self.fold is not None else f"{self.name} seed{self.seed}"
 
 
 # --- configs / jobs ----------------------------------------------------------------------------
@@ -118,14 +146,43 @@ def expand_jobs(configs: list[tuple[Path, dict]], seeds=None) -> list[Job]:
             raise ValueError(f"{path}: no seeds (set `seeds:` in the config or pass --seeds)")
         for s in cfg_seeds:
             jobs.append(Job(path, cfg["name"], int(s), cfg.get("parent"), cfg.get("group"), cfg.get("change"),
-                            cfg.get("agent", {}).get("algo"), cfg.get("train", {}).get("total_steps")))
+                            cfg.get("agent", {}).get("algo"), cfg.get("train", {}).get("total_steps"),
+                            **fold_fields(cfg)))
     return jobs
+
+
+def fold_config_path(out, fold_set_name: str, k: int, name: str) -> Path:
+    return Path(out).resolve() / fold_set_name / f"fold{k}" / name / "config_fold.yaml"
+
+
+def expand_fold_configs(configs: list[tuple[Path, dict]], fold_set: dict, out="runs") -> list[tuple[Path, dict]]:
+    """[(path of the derived config, derived config)] for every config x fold, in config then fold
+    order. Pure: nothing is written (write_fold_configs does that)."""
+    derived = []
+    for _, cfg in configs:
+        train_years_of(cfg)  # validates data.train_years
+        for k in range(1, len(fold_set["folds"]) + 1):
+            derived.append((fold_config_path(out, fold_set["name"], k, cfg["name"]),
+                            derive_fold_config(cfg, fold_set, k)))
+    return derived
+
+
+def write_fold_configs(derived: list[tuple[Path, dict]]) -> None:
+    for path, cfg in derived:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(yaml.safe_dump(cfg, sort_keys=False))
+
+
+def expand_fold_jobs(configs: list[tuple[Path, dict]], fold_set: dict, seeds=None, out="runs") -> list[Job]:
+    """Every config x fold x seed (config, then fold, then seed order); job.config_path is the
+    derived config_fold.yaml (written by write_fold_configs before the jobs run)."""
+    return expand_jobs(expand_fold_configs(configs, fold_set, out), seeds)
 
 
 def train_command(job: Job, out: Path, overwrite: bool) -> list[str]:
     """The child process of one job (tests replace it with a fake trainer)."""
     cmd = [sys.executable, "-m", "src.train", "--config", str(job.config_path), "--seed", str(job.seed),
-           "--out", str(out), "--quiet"]
+           "--out", str(job.out_dir(out)), "--quiet"]
     return cmd + (["--overwrite"] if overwrite else [])
 
 
@@ -148,7 +205,8 @@ def write_failed_summary(job: Job, run_dir: Path, notes: str, wall_time_s: float
     run_dir.mkdir(parents=True, exist_ok=True)
     commit, dirty = git_info()
     summary = summary_template(
-        run_id=f"{job.name}_seed{job.seed}", config_name=job.name, parent=job.parent, group=job.group,
+        fold=job.fold, fold_set=job.fold_set, train_start=job.train_start, val_start=job.val_start,
+        val_end=job.val_end, run_id=make_run_id(job.name, job.seed, job.fold, job.fold_set), config_name=job.name, parent=job.parent, group=job.group,
         change=job.change, algo=job.algo, seed=job.seed, git_commit=commit, git_dirty=dirty,
         timestamp=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         wall_time_s=wall_time_s, total_steps_planned=job.total_steps_planned, status="failed",
@@ -265,7 +323,7 @@ class Sweep:
                 r = fut.result()
                 self.results.append(r)
                 j = r["job"]
-                self._log(f"[{i}/{len(todo)}] {j.name} seed{j.seed}: {r['status']} "
+                self._log(f"[{i}/{len(todo)}] {j.label}: {r['status']} "
                           f"(exit {r['returncode']}, {r['wall_time_s']:.0f} s)")
         except BaseException:
             self.stop()
@@ -281,8 +339,8 @@ def _num(x):
     return float(x) if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) else math.nan
 
 
-def run_row(job_name: str, seed: int, summary: dict | None) -> dict:
-    row = {"kind": "run", "config_name": job_name, "seed": seed,
+def run_row(job_name: str, seed: int, summary: dict | None, fold: int | None = None) -> dict:
+    row = {"kind": "run", "config_name": job_name, "fold": fold, "seed": seed,
            "status": (summary or {}).get("status") or "missing", "best_step": None}
     if summary is None:
         return row
@@ -299,9 +357,12 @@ def run_row(job_name: str, seed: int, summary: dict | None) -> dict:
 
 
 def collect(jobs: list[Job], out="runs") -> pd.DataFrame:
-    """One kind=run row per job (status "missing" if the run dir has no summary.json)."""
-    rows = [run_row(j.name, j.seed, read_summary(j.run_dir(out))) for j in jobs]
-    cols = ["kind", "config_name", "seed", "status", "best_step"] + \
+    """One kind=run row per job (status "missing" if the run dir has no summary.json). A `fold`
+    column is added only for walk-forward jobs; the aggregates then pool all folds x seeds
+    (per-fold detail: src.walkforward_report)."""
+    rows = [run_row(j.name, j.seed, read_summary(j.run_dir(out)), j.fold) for j in jobs]
+    has_folds = any(j.fold is not None for j in jobs)
+    cols = ["kind", "config_name"] + (["fold"] if has_folds else []) + ["seed", "status", "best_step"] + \
         [f"{p}{m}" for m, _ in REPORT_METRICS for p in ("best_", "final_")]
     return pd.DataFrame(rows).reindex(columns=cols)
 
@@ -322,7 +383,7 @@ def aggregate(runs: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-INT_COLUMNS = ("seed", "best_step", "n_runs") + tuple(f"n_{s}" for s in STATUSES)
+INT_COLUMNS = ("fold", "seed", "best_step", "n_runs") + tuple(f"n_{s}" for s in STATUSES)
 
 
 def report_table(runs: pd.DataFrame) -> pd.DataFrame:
@@ -335,6 +396,8 @@ def report_table(runs: pd.DataFrame) -> pd.DataFrame:
     cols = list(runs.columns) + [c for c in agg.columns if c not in runs.columns]
     table = pd.concat([runs, agg], ignore_index=True).reindex(columns=cols)
     for c in INT_COLUMNS:
+        if c not in table.columns:
+            continue
         table[c] = pd.to_numeric(table[c], errors="coerce").round().astype("Int64")
     is_run = table["kind"] == "run"
     for c in ("best_val_n_trades", "final_val_n_trades"):
@@ -358,7 +421,8 @@ def report_markdown(runs: pd.DataFrame) -> str:
         mean = agg[(agg.config_name == name) & (agg.kind == "mean")].iloc[0]
         std = agg[(agg.config_name == name) & (agg.kind == "std")].iloc[0]
         counts = " / ".join(f"{s} {int(mean['n_' + s])}" for s in STATUSES)
-        lines = [f"### {name} ({counts}; mean ± std over ok/diverged seeds)", "",
+        over = "folds x seeds" if "fold" in runs.columns else "seeds"
+        lines = [f"### {name} ({counts}; mean ± std over ok/diverged {over})", "",
                  "| metric | best checkpoint | final weights |", "|---|---:|---:|"]
         for m, label in REPORT_METRICS:
             lines.append(f"| {label} | {_fmt(mean['best_' + m], std['best_' + m])} | "
@@ -390,8 +454,20 @@ def main(argv=None) -> int:
     p.add_argument("--timeout", type=float, default=None, help="per-job timeout in seconds")
     p.add_argument("--summary-out", default=None, help="write the report as CSV here")
     p.add_argument("--report-only", action="store_true", help="only aggregate existing runs")
+    p.add_argument("--folds", default=None, help="walk-forward fold set, e.g. configs/folds/wf3.yaml")
     args = p.parse_args(argv)
-    jobs = expand_jobs(load_configs(args.configs), args.seeds)
+    configs = load_configs(args.configs)
+    if args.folds:
+        derived = expand_fold_configs(configs, load_fold_set(args.folds), args.out)
+        jobs = expand_jobs(derived, args.seeds)
+        if not args.report_only:
+            write_fold_configs(derived)
+    else:
+        for path, cfg in configs:
+            if cfg.get("data", {}).get("train_years", 1) != 1:
+                print(f"warning: {path.name}: data.train_years is used only with --folds; this run keeps "
+                      f"data.train_start = {cfg['data'].get('train_start')}", file=sys.stderr, flush=True)
+        jobs = expand_jobs(configs, args.seeds)
     if args.report_only:
         report(jobs, args.out, args.summary_out)
         return 0

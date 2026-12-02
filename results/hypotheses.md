@@ -78,6 +78,18 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - val excess return and Sharpe;
   - the spread across seeds.
 
+### W6. A single val window is too noisy for model selection
+- **Evidence:**
+  - **The val window is short and one-sided.** All selection so far uses one 2-month window (2026-06-17 → 2026-08-17, 1,464 h, market −4.3%).
+  - **Seed-to-seed spread is as large as the effects.** The parent `dqn_dueling` alone has a final val excess of +12.1 ± 6.3% across seeds. Of the 13 one-change experiments, none beat it, and most differences (−4 to −13 points, paired std 7–24) sit inside that noise.
+  - **The single window is selection, not test.** The best checkpoint is the luckiest of 30 evals on the same window (W1), and a regime-specific policy such as "mostly short" can look good on one falling window by chance (W2).
+- **Hypothesis:** averaging over several val windows with different market regimes gives a less noisy and less regime-specific estimate, so real differences between configs show up and lucky ones don't.
+- **Planned change (methodology, before more experiments):** **walk-forward validation** with 3 folds.
+  - Each fold trains on the 1 year before its val window and validates on 2 months: 2026-02-17 → 04-17, 2026-04-17 → 06-17 and 2026-06-17 → 08-17. Nothing on or after 2026-08-17 is used.
+  - Configs are compared on final weights over 3 folds × 5 seeds, plus the number of (fold, seed) pairs that beat the parent.
+  - A 5-seed ensemble (mean Q-values of the final weights) is added as an evaluation-only variant.
+- **Caveat:** the folds share training data (fold 1's val months are inside fold 3's training year), so they are not independent samples.
+
 ## Results so far (val, 5 seeds, seed-paired vs parent)
 
 ### Algorithm (parent `dqn_baseline`), run e66af09

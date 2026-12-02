@@ -3,7 +3,7 @@
 # Run outputs under runs/ are tracked (analysis, experiment log), except model weights and the
 # sweep's temporary per-job logs (moved into the run dir as sweep.log when the job ends)
 /runs/**/model*.pt
-/runs/*/.seed*.sweep.log
+/runs/**/.seed*.sweep.log
 render_logs/
 
 # Python

@@ -238,6 +238,12 @@ class DQNAgent:
         x = torch.as_tensor(np.asarray(obs, np.float32).reshape(1, -1), device=self.device)
         return int(self.q(x).argmax(dim=1).item())
 
+    @torch.no_grad()
+    def q_values(self, obs) -> np.ndarray:
+        """Q(obs, .) of the online network as a float32 array of shape (n_actions,)."""
+        x = torch.as_tensor(np.asarray(obs, np.float32).reshape(1, -1), device=self.device)
+        return self.q(x)[0].cpu().numpy()
+
     def choose_action_eval(self, state) -> int:
         """Greedy action (an index into cfg.env.positions) for evaluation: argmax Q, no
         exploration, no RNG. `state` is the raw observation the env returns."""

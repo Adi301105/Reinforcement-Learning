@@ -1,0 +1,9 @@
+# Walk-forward validation (W6 in results/hypotheses.md): 3 contiguous 2-month val windows
+# (UTC, start inclusive, end exclusive). Fold k trains on the `data.train_years` calendar years
+# (config key, default 1) immediately before its val_start. See src/folds.py.
+# Nothing on or after 2026-08-17 (the eval period) is used.
+name: wf3
+folds:
+  - {val_start: 2026-02-17, val_end: 2026-04-17}
+  - {val_start: 2026-04-17, val_end: 2026-06-17}
+  - {val_start: 2026-06-17, val_end: 2026-08-17}

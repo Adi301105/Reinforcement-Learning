@@ -1,6 +1,9 @@
 """Tests for the experiment configs in configs/*.yaml (issue #1, Experiments).
 
 - every child of dqn_dueling changes exactly ONE leaf key (besides name / parent / change / group);
+  the one documented exception is dqn_dueling_train2y_wf (one conceptual change, "2-year history
+  with steps scaled to the same passes over the data"), which adds data.train_years: 2 and sets
+  train.total_steps: 600000 (MULTI_LEAF_EXCEPTIONS);
 - parents exist, names are unique and match the file names, no config reaches the eval period;
 - every config is accepted by DQNConfig.from_cfg and its env settings by make_env + train_dqn
   (offline: splits._load_raw is monkeypatched with synthetic hourly OHLCV covering every config's
@@ -28,6 +31,10 @@ CONFIGS = {p.stem: yaml.safe_load(p.read_text()) for p in CONFIG_PATHS}
 IDENTITY_KEYS = {"name", "parent", "change", "group"}
 GROUPS = {"baseline", "algo", "hparam", "arch", "features", "reward", "training"}
 DUELING_CHILDREN = sorted(n for n, c in CONFIGS.items() if c.get("parent") == "dqn_dueling")
+# children that make one CONCEPTUAL change spread over several leaves: {name: {leaf: value}}
+MULTI_LEAF_EXCEPTIONS = {
+    "dqn_dueling_train2y_wf": {("data", "train_years"): 2, ("train", "total_steps"): 600000},
+}
 
 
 def leaves(d, prefix=()):
@@ -56,6 +63,7 @@ def test_expected_dueling_children_exist():
         "dqn_dueling_lr3e-5": (("agent", "lr"), 3.0e-5, "hparam"),
         "dqn_dueling_lr3e-4": (("agent", "lr"), 3.0e-4, "hparam"),
         "dqn_dueling_lr1e-3": (("agent", "lr"), 1.0e-3, "hparam"),
+        "dqn_dueling_selsharpe": (("train", "select_metric"), "sharpe", "training"),
     }
     assert set(expected) <= set(DUELING_CHILDREN)
     for name, (key, value, group) in expected.items():
@@ -69,12 +77,19 @@ def test_expected_dueling_children_exist():
 @pytest.mark.parametrize("name", DUELING_CHILDREN)
 def test_dueling_child_changes_exactly_one_leaf(name):
     parent, child = leaves(CONFIGS["dqn_dueling"]), leaves(CONFIGS[name])
-    assert set(parent) == set(child), f"{name}: different keys {set(parent) ^ set(child)}"
-    diff = {k for k in parent if parent[k] != child[k]}
+    allowed = MULTI_LEAF_EXCEPTIONS.get(name, {})
+    added = set(child) - set(parent)
+    assert added <= set(allowed) and not set(parent) - set(child), \
+        f"{name}: different keys {set(parent) ^ set(child)}"
+    diff = {k for k in child if k in added or parent[k] != child[k]}
     identity = {k for k in diff if k[0] in IDENTITY_KEYS}
     assert identity <= {(k,) for k in IDENTITY_KEYS}
     other = diff - identity
-    assert len(other) == 1, f"{name} changes {sorted(other)} vs dqn_dueling (must be exactly one)"
+    if allowed:
+        assert other == set(allowed) and all(child[k] == v and type(child[k]) is type(v) for k, v in allowed.items()), \
+            f"{name} changes {sorted(other)}, the documented exception allows exactly {allowed}"
+    else:
+        assert len(other) == 1, f"{name} changes {sorted(other)} vs dqn_dueling (must be exactly one)"
     assert child[("seeds",)] == [0, 1, 2, 3, 4]
     assert isinstance(CONFIGS[name]["change"], str) and CONFIGS[name]["change"]
 

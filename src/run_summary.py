@@ -2,12 +2,14 @@
 src/sweep.py so the two writers can never drift apart. No torch import (the sweep stays light).
 
 Order: the contract's experiment-log fields first (unprefixed val_* = best checkpoint), then the
-extras: git_dirty, total_steps_planned, select_metric, best_/final_ val and train metrics,
-final_step, n_evals, n_episodes.
+extras: git_dirty, total_steps_planned, select_metric, the walk-forward fields (fold, fold_set:
+null for non-fold runs; train_start, val_start, val_end: the run's data dates as "YYYY-MM-DD",
+for every run), best_/final_ val and train metrics, final_step, n_evals, n_episodes.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import subprocess
 from pathlib import Path
 
@@ -26,9 +28,37 @@ SUMMARY_KEYS: tuple[str, ...] = (
     "run_id", "config_name", "parent", "group", "change", "algo", "seed", "git_commit", "git_dirty",
     "timestamp", "device", "wall_time_s", "total_steps", "total_steps_planned", "best_step",
     *_p("val_"), "train_last_return", "status", "notes", "select_metric",
+    "fold", "fold_set", "train_start", "val_start", "val_end",
     *_p("best_val_"), *_p("final_val_"), "final_step", *_p("best_train_"), *_p("final_train_"),
     "n_evals", "n_episodes",
 )
+
+
+def date_str(value) -> str | None:
+    """A config date (datetime.date / datetime / str) as written to summary.json; None stays None."""
+    if value is None:
+        return None
+    if isinstance(value, dt.datetime):
+        return value.date().isoformat() if value.time() == dt.time(0) and value.tzinfo is None else value.isoformat()
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    return str(value)
+
+
+def fold_fields(cfg: dict) -> dict:
+    """The walk-forward summary fields of a config: fold / fold_set (None unless the config was
+    derived by src.folds.derive_fold_config) and the data dates."""
+    data = cfg.get("data") or {}
+    fold = cfg.get("fold")
+    return {"fold": None if fold is None else int(fold), "fold_set": cfg.get("fold_set"),
+            **{k: date_str(data.get(k)) for k in ("train_start", "val_start", "val_end")}}
+
+
+def make_run_id(name: str, seed: int, fold: int | None = None, fold_set: str | None = None) -> str:
+    """<name>_seed<s>, or <name>_<fold_set>f<k>_seed<s> for a walk-forward fold run (unique across folds)."""
+    if fold is None:
+        return f"{name}_seed{int(seed)}"
+    return f"{name}_{fold_set}f{int(fold)}_seed{int(seed)}"
 
 
 def summary_template(**known) -> dict:
