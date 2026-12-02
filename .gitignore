@@ -21,3 +21,7 @@ __pycache__/
 
 # Benchmark smoke runs (python -m src.bench --quick)
 /results/benchmark_quick.csv
+
+# Slidev deck
+/slides/node_modules/
+/slides/dist/
