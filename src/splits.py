@@ -13,6 +13,13 @@ Only _load_raw reads this module's DATA_DIR / _download / KNOWN_GAPS (so monkeyp
 here reaches it); the re-exported helpers themselves use src.data's names, so patch those in
 src.data when calling a helper directly.
 
+Clipping (optional ``cfg["data"]["clip"]``): absent or ``None`` = off (default, output unchanged).
+Otherwise a finite number > 0 (bool rejected), only with ``normalize: true``: after the z-score,
+every feature column of every returned split is clipped to [-clip, clip]. ``attrs["norm_stats"]``
+(and so normalizer.json) stay the stats fitted on the unclipped train features; eval
+(``envs.make_env(cfg, "eval")``) applies the same clip after its own z-score. An invalid clip
+raises ValueError before any data is loaded (``check_clip``).
+
 Hard rule: with ``include_eval=False`` nothing at or after ``val_end`` (which
 must be <= EVAL_START) is downloaded, loaded or returned.
 """
@@ -21,6 +28,8 @@ from __future__ import annotations
 
 import functools
 import json
+import math
+import numbers
 
 import pandas as pd
 
@@ -68,6 +77,22 @@ def feature_names(cfg) -> list[str]:
     Unknown feature_set -> ValueError (from src.features).
     """
     return features.feature_columns(cfg["data"].get("feature_set", "default"))
+
+
+def check_clip(data_cfg) -> float | None:
+    """The validated ``data_cfg["clip"]``: None (absent or None = no clipping) or a float > 0.
+
+    ValueError unless clip is a finite real number > 0 (bool rejected) and ``normalize`` is true
+    (raw features have no fixed scale to clip to). Loads no data.
+    """
+    clip = data_cfg.get("clip")
+    if clip is None:
+        return None
+    if isinstance(clip, bool) or not isinstance(clip, numbers.Real) or not math.isfinite(clip) or clip <= 0:
+        raise ValueError(f"cfg.data.clip must be absent, null or a finite number > 0, got {clip!r}")
+    if not data_cfg.get("normalize", False):
+        raise ValueError("cfg.data.clip requires cfg.data.normalize: true (clipping applies to z-scored features)")
+    return float(clip)
 
 
 # --- splits --------------------------------------------------------------------------------
@@ -120,6 +145,10 @@ def _build_splits(data_key: str, include_eval: bool) -> dict[str, pd.DataFrame]:
         for part in splits.values():
             part[names] = (part[names] - mean) / std
             part.attrs["norm_stats"] = stats
+    clip = check_clip(data)
+    if clip is not None:  # after the z-score; stats stay those of the unclipped train features
+        for part in splits.values():
+            part[names] = part[names].clip(-clip, clip)
     return splits
 
 
@@ -127,7 +156,9 @@ def get_splits(cfg, include_eval: bool = False) -> dict[str, pd.DataFrame]:
     """{"train", "val"} (+ "eval" only if include_eval) with features built, normalised and validated.
 
     If cfg["data"]["normalize"], the train-fitted z-score stats are in df.attrs["norm_stats"].
+    If cfg["data"]["clip"] is set, the z-scored features are clipped to [-clip, clip] (see module doc).
     """
+    check_clip(cfg["data"])  # before any data is loaded
     data_key = json.dumps(cfg["data"], sort_keys=True, default=str)
     return {name: part.copy() for name, part in _build_splits(data_key, bool(include_eval)).items()}
 
