@@ -38,6 +38,21 @@ The report gives, per config, mean ± std over seeds of the best checkpoint and 
 weights: val excess return, val Sharpe, val trades, val share of steps short (-1), train Sharpe
 and the train − val Sharpe gap. `--summary-out` writes the per-run rows and these aggregates as CSV.
 
+The experiment log of **every** run (single-window, walk-forward, ensembles and `src.final`
+runs, failed ones included) is rebuilt from all `runs/**/summary.json` with one command:
+
+```bash
+python -m scripts.collect_results    # [--runs runs] [--out results/experiments.csv] [--agg-out results/experiments_agg.csv]
+```
+
+`results/experiments.csv` has one row per summary.json (contract columns first). The aggregate
+(also printed as markdown) is per (fold set or `single`, config) over single-seed `ok` and `diverged`
+runs (the same run set as the sweep report; `failed` runs are counted, not averaged), with Δ vs
+the parent config paired on the same (fold, seed). Ensembles and `src.final` runs are in the
+log but not in the aggregate. A malformed summary.json, or summaries that contradict each other
+(a config's runs disagree on parent / group / change, or two runs share fold and seed), are
+listed on stderr and nothing is written (exit 1).
+
 ### Walk-forward validation
 
 W6 in `results/hypotheses.md`: configs are compared over 3 folds (`configs/folds/wf3.yaml`, val
