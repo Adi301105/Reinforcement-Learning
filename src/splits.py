@@ -1,8 +1,11 @@
-"""Train / val / eval splits -- FALLBACK STUB (issue #1, Setup).
+"""Train / val / eval splits (issue #2; started as the issue #1 fallback stub, same signatures).
 
-Keeps the contract signatures so training can start before Ryan's data pipeline
-is ready. It will be REPLACED by Ryan's implementation (issue #2) without
-changing the signatures. Only the notebook's "default" feature set is supported.
+Every feature set in ``src.features.FEATURE_SETS`` is supported (``cfg["data"]["feature_set"]``,
+default ``"default"``): features come from ``src.features.build_features`` and the column order
+from ``src.features.feature_columns``. Warm-up: raw data is loaded from
+``train_start - max(WARMUP, warmup_hours(feature_set))`` (WARMUP = 7 days, the stub's value), so
+``default`` loads exactly the same range as the stub (same cache files, bit-identical values) and
+a set with a longer warm-up (``technical``: 336 h) loads more history before ``train_start``.
 
 The data layer (Binance download, validate_hourly, KNOWN_GAPS gap-fill, dated cache,
 EVAL_START / EVAL_END / DATA_DIR) now lives in src/data.py; its names are re-exported here.
@@ -19,7 +22,6 @@ from __future__ import annotations
 import functools
 import json
 
-import numpy as np
 import pandas as pd
 
 from src.data import (  # noqa: F401  (re-exported: tests and train.py use them through src.splits)
@@ -37,6 +39,7 @@ from src.data import (  # noqa: F401  (re-exported: tests and train.py use them 
 # normalizer.json helpers live in src/features.py (no circular import); re-exported here because
 # train.py, envs.py, ensemble_eval.py and the tests import them from src.splits.
 from src.features import _validate_norm_stats, load_norm_stats, save_norm_stats  # noqa: F401
+from src import features
 
 WARMUP = pd.Timedelta(days=7)
 
@@ -55,22 +58,16 @@ def _load_raw(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
 # --- features ------------------------------------------------------------------------------
 
 def _default_features(df: pd.DataFrame) -> pd.DataFrame:
-    """The notebook's causal features."""
-    df = df.copy()
-    df["feature_close"] = df["close"].pct_change()
-    df["feature_open"] = df["open"] / df["close"]
-    df["feature_high"] = df["high"] / df["close"]
-    df["feature_low"] = df["low"] / df["close"]
-    df["feature_volume"] = df["volume"] / df["volume"].rolling(7 * 24).max()
-    return df.replace([np.inf, -np.inf], np.nan).dropna()
+    """The notebook's causal features (kept for tests/test_features.py): build_features(df, "default")."""
+    return features.build_features(df, "default")
 
 
 def feature_names(cfg) -> list[str]:
-    """Feature columns in observation order (the env appends 2 dynamic features after them)."""
-    feature_set = cfg["data"].get("feature_set", "default")
-    if feature_set != "default":
-        raise ValueError(f"stub splits only supports feature_set='default', got {feature_set!r}")
-    return list(DEFAULT_FEATURES)
+    """Feature columns in observation order (the env appends 2 dynamic features after them).
+
+    Unknown feature_set -> ValueError (from src.features).
+    """
+    return features.feature_columns(cfg["data"].get("feature_set", "default"))
 
 
 # --- splits --------------------------------------------------------------------------------
@@ -86,11 +83,13 @@ def _build_splits(data_key: str, include_eval: bool) -> dict[str, pd.DataFrame]:
     if val_start >= val_end:
         raise ValueError("val_start must be before val_end")
     names = feature_names({"data": data})
+    feature_set = data.get("feature_set", "default")
+    warmup = max(WARMUP, pd.Timedelta(hours=features.warmup_hours(feature_set)))
 
     ranges = {"train": (train_start, val_start), "val": (val_start, val_end)}
     if include_eval:
         ranges["eval"] = (EVAL_START, EVAL_END)
-    load_start, load_end = train_start - WARMUP, (EVAL_END if include_eval else val_end)
+    load_start, load_end = train_start - warmup, (EVAL_END if include_eval else val_end)
 
     raw = _load_raw(load_start, load_end)
     filled = [pd.Timestamp(t) for t in raw.attrs.get("filled_hours", [])]
@@ -98,7 +97,7 @@ def _build_splits(data_key: str, include_eval: bool) -> dict[str, pd.DataFrame]:
         raise ValueError(f"filled known gap(s) {[t.isoformat() for t in filled]} are not all before "
                          f"val_start {val_start}: a filled candle may only touch training data")
     raw = raw.loc[(raw.index >= load_start) & (raw.index < load_end)]
-    df = _default_features(raw)
+    df = features.build_features(raw, feature_set)
 
     splits = {}
     for name, (start, end) in ranges.items():
