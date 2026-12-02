@@ -174,3 +174,90 @@ def test_make_env_obs_length(loader, tmp_path, feature_set):
     splits.save_norm_stats(splits.get_splits(cfg)["train"].attrs["norm_stats"], path)
     obs, _ = envs.make_env(cfg_for(feature_set, normalizer_path=str(path)), "eval").reset(seed=0)
     assert obs.shape == (n,)
+
+
+# --- optional data.clip (contract change on issues #1/#2) -------------------------------------
+
+def _manual_zscore(cfg, include_eval=False):
+    """The z-score computed independently from the normalize=false features (what main produced)."""
+    names = splits.feature_names(cfg)
+    raw_data = {k: v for k, v in cfg["data"].items() if k != "clip"}
+    raw = splits.get_splits({**cfg, "data": {**raw_data, "normalize": False}}, include_eval=include_eval)
+    mean = raw["train"][names].mean()
+    std = raw["train"][names].std().replace(0.0, 1.0)
+    for part in raw.values():
+        part[names] = (part[names] - mean) / std
+    return raw
+
+
+@pytest.mark.parametrize("feature_set", SETS)
+def test_clip_absent_or_null_unchanged(loader, feature_set):
+    expected = _manual_zscore(cfg_for(feature_set))
+    for cfg in (cfg_for(feature_set), cfg_for(feature_set, clip=None)):
+        out = splits.get_splits(cfg)
+        for name in ("train", "val"):
+            pd.testing.assert_frame_equal(out[name], expected[name], check_exact=True)
+
+
+@pytest.mark.parametrize("feature_set", SETS)
+@pytest.mark.parametrize("clip", [1.0, 0.5, 1])
+def test_clip_bounds_and_stats(loader, feature_set, clip):
+    names = splits.feature_names(cfg_for(feature_set))
+    plain = splits.get_splits(cfg_for(feature_set), include_eval=True)
+    out = splits.get_splits(cfg_for(feature_set, clip=clip), include_eval=True)
+    n_clipped = 0
+    for name in ("train", "val", "eval"):
+        before, after = plain[name][names], out[name][names]
+        assert ((after >= -clip) & (after <= clip)).all().all()
+        inside = (before >= -clip) & (before <= clip)
+        pd.testing.assert_frame_equal(after[inside], before[inside], check_exact=True)  # unclipped values unchanged
+        assert (after == np.sign(before) * clip)[~inside].all().all()  # clipped values sit on the bound
+        n_clipped += int((~inside).to_numpy().sum())
+        # non-feature columns untouched; stats fitted on the unclipped train features
+        other = [c for c in out[name].columns if c not in names]
+        pd.testing.assert_frame_equal(out[name][other], plain[name][other], check_exact=True)
+        assert out[name].attrs["norm_stats"] == plain[name].attrs["norm_stats"]
+    assert n_clipped > 0, "the clip must actually bite on this synthetic data"
+
+
+@pytest.mark.parametrize("feature_set", SETS)
+def test_clip_eval_env_matches_get_splits(loader, tmp_path, feature_set):
+    cfg = cfg_for(feature_set, clip=0.5)
+    names = splits.feature_names(cfg)
+    expected = splits.get_splits(cfg, include_eval=True)["eval"][names]
+    path = tmp_path / "normalizer.json"
+    splits.save_norm_stats(splits.get_splits(cfg)["train"].attrs["norm_stats"], path)
+    env = envs.make_env(cfg_for(feature_set, clip=0.5, normalizer_path=str(path)), "eval")
+    obs, _ = env.reset(seed=0)
+    feats = env.unwrapped._obs_array[:, :len(names)]
+    np.testing.assert_array_equal(feats, expected.to_numpy(dtype=np.float32))
+    np.testing.assert_array_equal(obs[:len(names)], expected.to_numpy(dtype=np.float32)[0])
+    assert np.abs(feats).max() <= 0.5 and (np.abs(expected.to_numpy()) == 0.5).any()
+    # normalizer.json format unchanged: mean/std only
+    assert set(splits.load_norm_stats(path)) == {"mean", "std"}
+
+
+BAD_CLIPS = [0, -1, "5", True, float("nan"), float("inf"), -float("inf")]
+
+
+@pytest.mark.parametrize("clip", BAD_CLIPS)
+def test_invalid_clip_raises_before_loading(loader, tmp_path, clip):
+    with pytest.raises(ValueError, match="clip"):
+        splits.get_splits(cfg_for("default", clip=clip))
+    with pytest.raises(ValueError, match="clip"):
+        splits.get_splits(cfg_for("default", clip=clip), include_eval=True)
+    with pytest.raises(ValueError, match="clip"):
+        envs.make_env(cfg_for("default", clip=clip, normalizer_path=str(tmp_path / "n.json")), "eval")
+    assert loader.calls == []
+
+
+@pytest.mark.parametrize("normalize_override", [{"normalize": False}, {}])
+def test_clip_without_normalize_raises_before_loading(loader, tmp_path, normalize_override):
+    cfg = cfg_for("default", clip=5)
+    data = {k: v for k, v in cfg["data"].items() if k != "normalize"}
+    cfg = {**cfg, "data": {**data, **normalize_override}}
+    with pytest.raises(ValueError, match="normalize"):
+        splits.get_splits(cfg)
+    with pytest.raises(ValueError, match="normalize"):
+        envs.make_env(cfg, "eval")
+    assert loader.calls == []

@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 from gym_trading_env.environments import basic_reward_function
 
-from src.splits import feature_names, get_splits, load_norm_stats
+from src.splits import check_clip, feature_names, get_splits, load_norm_stats
 
 # Constants of the alternative rewards. Not config keys on purpose: a config key would be a
 # contract change. Changing a value is a new reward (a new REWARDS entry), never an edit.
@@ -145,8 +145,12 @@ def _eval_frame(cfg) -> pd.DataFrame:
     The stats come from the saved normalizer.json of the training run, never from
     stats recomputed in this process (df.attrs). A relative normalizer_path is resolved
     against the repo root, not the CWD.
+    If cfg["data"]["clip"] is set, the z-scored features are then clipped to [-clip, clip], as
+    get_splits does for train/val (the clip comes from cfg; normalizer.json holds only mean/std).
+    Invalid clip -> ValueError before any data is loaded.
     """
     data_cfg = cfg["data"]
+    clip = check_clip(data_cfg)
     if not data_cfg.get("normalize", False):
         return get_splits(cfg, include_eval=True)["eval"]
     path = data_cfg.get("normalizer_path")
@@ -160,10 +164,13 @@ def _eval_frame(cfg) -> pd.DataFrame:
         if set(stats[key]) != set(names):
             raise ValueError(f"{path}: {key} features {sorted(stats[key])} do not match "
                              f"feature_names(cfg) {sorted(names)}")
-    raw_cfg = {**cfg, "data": {**data_cfg, "normalize": False}}
+    raw_data = {k: v for k, v in data_cfg.items() if k != "clip"}  # clip needs normalize; applied below
+    raw_cfg = {**cfg, "data": {**raw_data, "normalize": False}}
     df = get_splits(raw_cfg, include_eval=True)["eval"]
     mean, std = pd.Series(stats["mean"])[names], pd.Series(stats["std"])[names]
     df[names] = (df[names] - mean) / std
+    if clip is not None:
+        df[names] = df[names].clip(-clip, clip)
     df.attrs["norm_stats"] = stats
     return df
 
