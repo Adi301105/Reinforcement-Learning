@@ -1,0 +1,219 @@
+{
+  "status": "complete",
+  "timestamp_utc": "2026-12-02T23:05:32+00:00",
+  "git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185",
+  "git_dirty": false,
+  "command": "/Users/adrian/Master/Reinforcement-Learning/.venv/bin/python -m src.run_eval --config dqn_dueling_gamma0999 --seeds 0 1 2 3 4 5 6 7 8 9 --mode vote --i-am-sure-this-is-final",
+  "config_name": "dqn_dueling_gamma0999",
+  "config_root": "/Users/adrian/Master/Reinforcement-Learning/runs/final",
+  "config": {
+    "name": "dqn_dueling_gamma0999",
+    "parent": "dqn_dueling",
+    "change": "gamma 0.999",
+    "group": "hparam",
+    "data": {
+      "train_start": "2025-08-17",
+      "val_start": "2026-08-16",
+      "val_end": "2026-08-17",
+      "feature_set": "default",
+      "normalize": true,
+      "normalizer_path": "runs/final/dqn_dueling_gamma0999/seed0/normalizer.json"
+    },
+    "env": {
+      "positions": [
+        -1,
+        0,
+        0.5,
+        1,
+        2
+      ],
+      "trading_fees": 0.0001,
+      "borrow_interest_rate": 3e-06,
+      "reward": "log_return",
+      "windows": null,
+      "max_episode_duration": "max"
+    },
+    "agent": {
+      "algo": "dqn",
+      "n_step": 1,
+      "hidden": [
+        128,
+        128
+      ],
+      "lr": 0.0001,
+      "gamma": 0.999,
+      "batch_size": 128,
+      "buffer_size": 100000,
+      "learning_starts": 5000,
+      "train_freq": 4,
+      "target_update": 2000,
+      "eps_start": 1.0,
+      "eps_end": 0.05,
+      "eps_decay_steps": 50000,
+      "grad_clip": 10.0,
+      "double": false,
+      "dueling": true
+    },
+    "train": {
+      "total_steps": 300000,
+      "device": "cpu",
+      "log_every": 1000
+    },
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "seed": 0,
+    "final": {
+      "train_start": "2025-08-17",
+      "train_end": "2026-08-17",
+      "note": "final training on [final.train_start, final.train_end) with no val split and no checkpoint selection (final weights only); data.val_start / data.val_end are nominal, only so that make_env(cfg, 'eval') can build its frame"
+    }
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "mode": "vote",
+  "num_episodes": 10,
+  "env_seed": 0,
+  "env_seed_note": "set_seed(env_seed) before each evaluate_agent call; the eval env's initial position is the library default ('random', from the global np.random)",
+  "agent_call": "evaluate_agent(agent, env_eval, num_episodes, render=True, csv_path=<out>/evaluation_results.csv, renderer_logs_dir=<out>/render_logs) (notebook cell 18)",
+  "baseline_call": "evaluate_agent(baseline, env_eval, num_episodes, render=False, csv_path=<out>/<csv>)",
+  "normalizer_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed0/normalizer.json",
+  "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+  "members": [
+    {
+      "seed": 0,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed0/model_final.pt",
+      "sha256": "0b9e5f503296f99c3ff406f588773c8050ed75ca2b27870d3e2183615d2d6a28",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    },
+    {
+      "seed": 1,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed1/model_final.pt",
+      "sha256": "dc99dbeb897f31bd7fd9d382f79994cb1bea4d46c45b708d54b8f392443f82e1",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    },
+    {
+      "seed": 2,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed2/model_final.pt",
+      "sha256": "2486e8082320f3d37149a06cf0d7bebf0089014f2471c45d6201b763a9f48e9c",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    },
+    {
+      "seed": 3,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed3/model_final.pt",
+      "sha256": "573c9bdca1d837cb52f117c48aef0de720bffc02627821c84c1284498b66c389",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    },
+    {
+      "seed": 4,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed4/model_final.pt",
+      "sha256": "80f343d6e7e1cfca2483c6c4344f8a71b36a21fe9f1452cbe1aa52ba08b96153",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    },
+    {
+      "seed": 5,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed5/model_final.pt",
+      "sha256": "4d75e132add6d79f457fd7e17823b775c4cbbc91adc776928b83904859ee8182",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    },
+    {
+      "seed": 6,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed6/model_final.pt",
+      "sha256": "77b3b56cae4b768f68498eee2afe984ea598b84421aa54d097b8627a462f1024",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    },
+    {
+      "seed": 7,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed7/model_final.pt",
+      "sha256": "6e6c1b7a3925474714335f163494d2859fc5151befa31177abbb569f0eba1b33",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    },
+    {
+      "seed": 8,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed8/model_final.pt",
+      "sha256": "69843fa509004ab5845a8d960f45cebb60c137cf58c050842f2463c5381ade7d",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    },
+    {
+      "seed": 9,
+      "model_path": "/Users/adrian/Master/Reinforcement-Learning/runs/final/dqn_dueling_gamma0999/seed9/model_final.pt",
+      "sha256": "3db93f01d21fefec1be0c667a93b6d88fe7a4682c3c94766f49707b25e1d9e43",
+      "normalizer_sha256": "1bcf1746bf8d15a2392ccdbae08c722861f265e28c2fdaddf55c00f8e52f8640",
+      "summary_git_commit": "1327f2190ceec2ef55e52a16cb53ac26c29da185"
+    }
+  ],
+  "eval_period": {
+    "start": "2026-08-17 00:00:00+00:00",
+    "end": "2026-09-17 00:00:00+00:00",
+    "first_candle": "2026-08-17 00:00:00",
+    "last_candle": "2026-09-16 23:00:00",
+    "n_candles": 744,
+    "frame_sha256": "51bb0781fd1c22c7797049f7f46bc0b12d570705cb6f92b1ccee25f106e05e91"
+  },
+  "warnings": [],
+  "removed_previous_outputs": [],
+  "completed_utc": "2026-12-02T23:05:44+00:00",
+  "results": {
+    "agent": {
+      "csv": "/Users/adrian/Master/Reinforcement-Learning/eval/evaluation_results.csv",
+      "n_rows": 10,
+      "mean_portfolio_return": 0.08145,
+      "mean_market_return": 0.2112,
+      "mean_excess_return": -0.12974999999999998,
+      "mean_total_reward": 0.07829786705463912,
+      "mean_steps": 743.0,
+      "std_excess_return": 0.005756976444087448,
+      "min_excess_return": -0.1378,
+      "max_excess_return": -0.1217
+    },
+    "buy_and_hold": {
+      "csv": "/Users/adrian/Master/Reinforcement-Learning/eval/baseline_buy_and_hold.csv",
+      "n_rows": 10,
+      "mean_portfolio_return": 0.21112000000000003,
+      "mean_market_return": 0.2112,
+      "mean_excess_return": -8.00000000000023e-05,
+      "mean_total_reward": 0.19154034318806504,
+      "mean_steps": 743.0,
+      "std_excess_return": 7.888106377465599e-05,
+      "min_excess_return": -0.00019999999999997797,
+      "max_excess_return": 0.0
+    },
+    "always_flat": {
+      "csv": "/Users/adrian/Master/Reinforcement-Learning/eval/baseline_always_flat.csv",
+      "n_rows": 10,
+      "mean_portfolio_return": -0.0001,
+      "mean_market_return": 0.2112,
+      "mean_excess_return": -0.2113,
+      "mean_total_reward": -0.00010500912613770587,
+      "mean_steps": 743.0,
+      "std_excess_return": 6.666666666666858e-05,
+      "min_excess_return": -0.2114,
+      "max_excess_return": -0.2112
+    }
+  },
+  "agent_minus_buy_and_hold_mean_excess": -0.12966999999999998,
+  "agent_minus_always_flat_mean_excess": 0.08155000000000001
+}

@@ -11,6 +11,29 @@ Baseline: vanilla DQN, `configs/dqn_baseline.yaml` (notebook features, `log_retu
 
 Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026-06-16; 7 of 11 months down; peak-to-trough −52.9%) and **−4.3%** over val.
 
+## Final result (eval period 2026-08-17 → 2026-09-17, run once)
+- **Final agent:** candidate A, Dueling + γ 0.999 (`configs/dqn_dueling_gamma0999.yaml`), 10-seed **vote** ensemble of final weights (seeds 0–9, 300k steps).
+  - Retrained with `src/final.py` on 2025-08-17 → 2026-08-17 (`runs/final/dqn_dueling_gamma0999/`, commit 1327f21).
+  - Evaluated **once** with `src/run_eval.py` and the notebook's unmodified `evaluate_agent` (10 episodes). Outputs: `eval/evaluation_results.csv`, `eval/eval_log.json` (status complete, clean tree at 1327f21).
+- **The agent is UNCONFIRMED.**
+  - Both pre-declared candidates failed the final confirmation on cf3 (see the protocol below): A had a mean excess of −2.5% against always-flat's +16.1%, positive in 1 of 3 folds; B had −19.7%, positive in 0 of 3.
+  - A is submitted only because the protocol fixed it in advance as the fallback (case 4).
+  - Nothing was tuned or re-selected after cf3 or after the eval run.
+- **Eval result:**
+
+  | | Portfolio return | Excess vs buy & hold (mean of 10 episodes) |
+  |---|---|---|
+  | **Final agent (A, vote)** | **+8.1%** (+7.3 to +9.0%) | **−13.0%** (−13.8 to −12.2%) |
+  | Buy & hold | +21.1% | −0.01% (entry fee) |
+  | Always flat | −0.01% | −21.1% |
+
+  - **Market:** BTC rose **+21.1%** over the eval month. The agent made money but lagged buy & hold by 13 points, and beat always-flat by 8 points.
+  - **Behaviour:**
+    - The agent was short (−1) 56% of the time and 2× long 40% of the time, and made about 313 trades per episode (743 steps), with a 20.3% max drawdown.
+    - Episodes differ only in the library's random initial position, so the 10 results are nearly identical.
+  - **Consistent with everything above:** a policy that swings between full short and 2× long, learned on a falling year (W2, W5), gives up most of a rising month's gain.
+- **Settings:** the env used the notebook's settings: positions [−1, 0, 0.5, 1, 2], trading fees 0.01% and borrow rate 0.0003% per hour. It was normalised with the final training `normalizer.json`.
+
 ## Weaknesses
 
 ### W1. Noisy best-of-30 selection
