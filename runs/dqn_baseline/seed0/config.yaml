@@ -23,8 +23,6 @@ env:
   max_episode_duration: max
 agent:
   algo: dqn
-  double: false
-  dueling: false
   n_step: 1
   hidden:
   - 128
@@ -40,6 +38,8 @@ agent:
   eps_end: 0.05
   eps_decay_steps: 50000
   grad_clip: 10.0
+  double: false
+  dueling: false
 train:
   total_steps: 300000
   eval_every: 10000
@@ -50,4 +50,6 @@ seeds:
 - 0
 - 1
 - 2
+- 3
+- 4
 seed: 0
