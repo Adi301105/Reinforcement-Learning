@@ -221,6 +221,21 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     - **rejected** otherwise.
   - **W9 overall** is supported if at least one child is supported.
   - **Multiple comparisons:** these are 5 children on a fold set already used many times, so a supported child is not confirmed by this. It can only become a confirmation candidate, written into the protocol before the cf3 run. Trades are reported but are not a criterion.
+- **Result (wf3, seeds 0–14, run at ec8ebfc; `results/w9_regularisation.md`, `results/ensembles_wf3_w9.md`): W9 is not supported.** No child passes all 3 criteria. Every child that changes the network reduces memorisation, but none improves val consistently.
+
+  | Child | 1. Gap (parent 6.69) | Final train Sharpe (parent 5.98) | 2. Pairs won; mean excess (parent −1.9 ± 18.8%) | 3. Vote s0-4 / s5-9 / s10-14 / s5-14 (parent +5.0 / +11.1 / +9.2 / +6.0%) | Trades (parent 603) | Verdict |
+  |---|---|---|---|---|---|---|
+  | hidden [32, 32] | 3.91 | 2.40 | 19/45; −8.6 ± 15.2% | −17.2 / +6.7 / +4.9 / +1.4% (0/4) | 675 | memorisation only |
+  | hidden [64] | 1.88 | 0.33 | 19/45; −8.1 ± 15.5% | +13.3 / −0.1 / −11.9 / −12.4% (1/4) | 701 | memorisation only |
+  | weight decay 1e-4 | 6.69 | 5.98 | 0/45 (all ties); −1.9 ± 18.8% | identical to the parent (0/4) | 603 | rejected (no-op, see below) |
+  | dropout 0.2 | **1.10** | 1.01 | **28/45; +2.3 ± 11.2%** | +4.0 / **+17.8** / +1.3 / +4.5% (1/4) | **74** | memorisation only |
+  | 150k steps | 3.02 | 2.31 | 23/45; −2.3 ± 19.1% | −23.4 / −10.4 / −4.9 / −15.8% (0/4) | 782 | memorisation only |
+
+  - **Weight decay 1e-4 was an exact no-op.** AdamW multiplies each weight by 1 − lr × wd = 1 − 1e-8, which rounds to exactly 1.0 in float32 (the smallest lr × wd that changes a float32 weight is about 3e-8). The 45 runs are bit-identical to the parent (same weights, metrics and ensembles), so "0/45" means 45 ties, not 45 losses. Before the run it was expected to be close to a null control. A real test needs lr × wd ≳ 1e-6 (e.g. wd 1e-2 at lr 1e-4) and would be a new, separately declared change.
+  - **Dropout 0.2 is the only child better than the parent on single seeds.** It wins 28/45 pairs, has a higher mean (+2.3% vs −1.9%) and less than two thirds of the parent's spread (± 11.2 vs ± 18.8). It trades 8× less (74 vs 603 trades; it holds its −1 / 2 positions for long stretches), and its mean single-seed excess per fold is −2.3 / +4.3 / +4.9% (positive in 2 of 3 folds; parent −9.2 / +6.6 / −3.2%). But its vote ensembles beat the parent's in only 1 of 4 sets, and its single-seed mean only equals always-flat (+2.5%). So it fails criterion 3 and stays "memorisation only" by the pre-declared rule.
+  - **Smaller networks and fewer steps cut memorisation without helping val.** This is the same pattern as W5. hidden [64] barely fits the train path at all (train Sharpe 0.33), and 150k steps makes the ensembles clearly worse.
+  - **Interpretation:** memorisation is not the only reason val is weak. Cutting the train − val gap from 6.7 to 1–4 does not by itself produce a val edge with the current 5 features. Dropout's lower turnover and lower seed spread are the most useful by-products, and are relevant to W3 (overtrading) and W7 (seed variance).
+  - **Leading candidate unchanged.** Dropout 0.2 is not promoted, because it failed the pre-declared criterion 3. Whether it becomes a confirmation candidate is a separate decision, to be written into the protocol before the cf3 run.
 
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
@@ -240,7 +255,7 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
 - **Candidates:** to be decided before the confirmation run.
   - **Current leading candidate (recorded after W7, at 372537a; not final):** Dueling + γ 0.999 (`configs/dqn_dueling_gamma0999.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
     - **Evidence on wf3:** vote ensembles get +5.0 / +11.1 / +9.2 / +6.0% fold-mean excess (s0-4 / s5-9 / s10-14 / s5-14), against always-flat +2.5%.
-    - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
+    - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, and W9 (regularisation) was not supported, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
   - At most **3**, each fully specified in advance: the config file, seeds, ensemble type (e.g. 10-seed mean-Q of final weights) and training steps. They are written into this file with a commit hash *before* the run.
   - Nothing is tuned after the cf3 results are seen.
 - **Decision rule, for each candidate on its pre-declared variant (final weights or ensemble):**

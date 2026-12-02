@@ -1,0 +1,39 @@
+{
+  "config_name": "dqn_dueling_gamma0999_hid32x32",
+  "parent": "dqn_dueling_gamma0999",
+  "fold": 3,
+  "fold_set": "wf3",
+  "train_start": "2025-06-17",
+  "val_start": "2026-06-17",
+  "val_end": "2026-08-17",
+  "members": [
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14
+  ],
+  "mode": "vote",
+  "weights": "final",
+  "variant": "ensemble_final_vote_s5-14",
+  "status": "ok",
+  "val_portfolio_return": 0.12744210842092607,
+  "val_market_return": -0.0426179604261796,
+  "val_excess_return": 0.17006006884710567,
+  "val_sharpe": 1.6372464383817253,
+  "val_max_drawdown": 0.15442544744762499,
+  "val_n_trades": 318,
+  "val_time_in_market": 0.9671907040328093,
+  "val_action_dist": {
+    "-1": 0.6062884483937115,
+    "0": 0.032809295967190705,
+    "0.5": 0.009569377990430622,
+    "1": 0.07313738892686261,
+    "2": 0.2781954887218045
+  }
+}
