@@ -109,6 +109,52 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - **The seed ensemble (mean Q of the 5 final weights) is the most promising signal.** The `dqn_baseline` ensemble gets **+17.2 / +26.1 / +7.7%** excess (Sharpe 2.38 / 1.91 / 0.32), so it beats always-flat and buy & hold in **all 3 folds**. Its individual seeds average +0.8%. No other config's ensemble is positive in all folds; `dqn_dueling`'s is +39.1 / +1.2 / −18.5%.
   - **Caveat:** this is only 3 folds. It should be confirmed, for example with more folds or more seeds per ensemble, before it is relied on.
 
+### W7. Seed ensembling reduces policy variance
+- **Evidence (wf3, W6):**
+  - **Single seeds are extremely noisy.** One config's final weights spread by ±14–19 points of val excess return across seeds, and seeds of the same config often take opposite positions for weeks.
+  - **One ensemble looked very good.** The 5-seed mean-Q ensemble of `dqn_baseline` was the only variant positive in all 3 folds (+17.2 / +26.1 / +7.7% excess), while its individual seeds averaged +0.8%.
+  - **But it is one config, 5 seeds and 3 folds.** It could be luck: a different set of 5 seeds might give a very different ensemble.
+- **Hypothesis:** averaging the members' Q-values (or votes) cancels seed-specific noise. If so:
+  1. an ensemble does at least as well as the mean of its members;
+  2. two *disjoint* 5-seed ensembles of the same config agree with each other far more than two single seeds do;
+  3. a 10-seed ensemble varies less than a 5-seed one.
+  
+  If instead the earlier result was luck, the two disjoint 5-seed ensembles disagree by about as much as single seeds do.
+- **Planned experiment (wf3 folds only; no new folds or data):**
+  - **Configs and seeds:** `dqn_baseline` and Dueling + γ 0.999, the best single-seed config under wf3, each trained with new seeds 5–14.
+  - **Compared on final weights, per fold and mean over folds:**
+    - single seeds 0–14: mean ± std;
+    - 5-seed ensembles of seeds 0–4 and seeds 5–9 (disjoint);
+    - a 10-seed ensemble of seeds 5–14;
+    - each ensemble as **mean-Q** and as **majority vote** (ties broken by mean Q).
+  - **How it's judged:** ensemble vs mean of its members, the gap between the two disjoint 5-seed ensembles, and the 10-seed vs the 5-seed ensembles.
+
+## Final-confirmation protocol (fixed before looking; do not change after evaluation)
+- **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
+- **Confirmation folds (cf3):** 3 val windows of 2 months, each training on the **1 year** before its val window (calendar years, end-exclusive, UTC):
+
+  | Fold | Train | Val |
+  |---|---|---|
+  | c1 | 2024-08-17 → 2025-08-17 | 2025-08-17 → 2025-10-17 |
+  | c2 | 2024-10-17 → 2025-10-17 | 2025-10-17 → 2025-12-17 |
+  | c3 | 2024-12-17 → 2025-12-17 | 2025-12-17 → 2026-02-17 |
+
+  - **Status: not evaluated.** These windows are not used as **val** (for selection or evaluation) before the confirmation run.
+  - **Honest caveat:** they are not unseen data.
+    - The same months were in the **training** data of earlier runs: the single-window runs train on 2025-08-17 → 2026-06-17, and the wf3 folds train on the year before each wf3 window.
+    - We have seen their market direction: the train period was falling, and W5's evidence quotes the −44% train-period move.
+    - So cf3 is held out from *model selection*, not from the project.
+- **Candidates:** to be decided before the confirmation run.
+  - At most **3**, each fully specified in advance: the config file, seeds, ensemble type (e.g. 10-seed mean-Q of final weights) and training steps. They are written into this file with a commit hash *before* the run.
+  - Nothing is tuned after the cf3 results are seen.
+- **Decision rule, for each candidate on its pre-declared variant (final weights or ensemble):**
+  - **Rule 1:** mean val excess return over c1–c3 **>** always-flat's mean excess over c1–c3. Always-flat's excess per fold is −(market return of that fold).
+  - **Rule 2:** val excess return **> 0** (i.e. beats buy & hold) in **at least 2 of the 3** folds.
+  - A candidate **passes only if both rules hold**.
+  - All candidates are reported, pass or fail.
+  - If no candidate passes, we report that. The fallback choice of the final agent is decided before the confirmation run and written here.
+- **The eval period (2026-08-17 → 2026-09-17) stays untouched.** It is run exactly once, at the very end, with the final agent and the notebook's unmodified `evaluate_agent`.
+
 ## Results so far (val, 5 seeds, seed-paired vs parent)
 
 ### Algorithm (parent `dqn_baseline`), run e66af09
