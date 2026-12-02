@@ -150,6 +150,22 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     - Ensembling helps a config whose single seeds are near zero (γ 0.999, especially with vote). It does not rescue the baseline.
     - Until the features and rewards change the picture, Dueling + γ 0.999 with a vote ensemble is the most consistent variant on wf3. It is still only modestly above always-flat (+5 to +11% vs +2.5% fold mean), with fold 3 often negative.
 
+### W8. A one-candle observation carries too little information
+- **Evidence:**
+  - **What the agent sees:** one hour. The observation is that hour's 5 normalised notebook features (the 1-hour return, open/high/low relative to close, and volume relative to its 7-day max) plus the 2 position features.
+  - **What it cannot see:** any trend, momentum or volatility regime longer than one hour.
+  - **What it does instead:** it switches position hundreds of times per val window (500–900 trades in about 1,450 h) and its policies flip with the seed (W6, W7). That fits reacting to hourly noise.
+- **Hypothesis:** giving the agent the last *N* hours of the same features lets it condition on short-term trend and volatility. That should improve final-weight val excess and lower turnover. The effect should grow from 24 h (1 day) to 72 h (3 days).
+- **Planned experiment (wf3 folds; seeds 0–14):**
+  - **Parent and children:** parent is Dueling + γ 0.999 (`dqn_dueling_gamma0999`). Children change only `env.windows`: **24** and **72**. The env stacks the last *N* observations, and the agent flattens them, e.g. 24 × 7 = 168 inputs. The network otherwise stays the same.
+  - **Report:** the same format as W7, i.e. single seeds, 5-seed ensembles (s0-4, s5-9, s10-14) and the 10-seed ensemble (s5-14). W8 uses **vote** ensembles, the leading mode for the parent in W7.
+  - **Caveat:** with `windows` = N, the env starts its episodes at hour N − 1 of the split. Val is therefore scored on 1,441 h (N = 24) or 1,393 h (N = 72) instead of 1,464 h, and market and always-flat references are computed on the same shortened span.
+- **How it's judged** (fixed before the results), against the parent on the same folds and seeds:
+  1. **Single seeds:** final val excess beats the parent in most of the 45 (fold, seed) pairs, and the mean over folds × seeds is higher.
+  2. **Vote ensembles:** the fold-mean excess of s0-4, s5-9, s10-14 and s5-14 is higher than the parent's same ensembles in at least 3 of 4.
+  3. **Turnover:** mean final val n_trades is lower than the parent's.
+  4. **Dose response:** 72 h ≥ 24 h on criteria 1–2.
+
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
 - **Confirmation folds (cf3):** 3 val windows of 2 months, each training on the **1 year** before its val window (calendar years, end-exclusive, UTC):
@@ -166,6 +182,9 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     - We have seen their market direction: the train period was falling, and W5's evidence quotes the −44% train-period move.
     - So cf3 is held out from *model selection*, not from the project.
 - **Candidates:** to be decided before the confirmation run.
+  - **Current leading candidate (recorded after W7, at 372537a; not final):** Dueling + γ 0.999 (`configs/dqn_dueling_gamma0999.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
+    - **Evidence on wf3:** vote ensembles get +5.0 / +11.1 / +9.2 / +6.0% fold-mean excess (s0-4 / s5-9 / s10-14 / s5-14), against always-flat +2.5%.
+    - **Still open:** the number of seeds (5 or 10) and which seeds. W8 or Ryan's features and rewards may replace this candidate. The final list (≤ 3) is fixed before the confirmation run.
   - At most **3**, each fully specified in advance: the config file, seeds, ensemble type (e.g. 10-seed mean-Q of final weights) and training steps. They are written into this file with a commit hash *before* the run.
   - Nothing is tuned after the cf3 results are seen.
 - **Decision rule, for each candidate on its pre-declared variant (final weights or ensemble):**
