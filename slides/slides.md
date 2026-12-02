@@ -6,17 +6,18 @@ class: text-center
 highlighter: shiki
 transition: fade
 mdc: true
-background: none
+colorSchema: light
+layout: center
 ---
 
 # Can a DQN agent beat the market on BTC/USDT 1h?
 
-Ryan Ebanda · Adrian
+Ryan Ebanda · Adrian Ravas
 
 Reinforcement Learning · gym-trading-env
 
 <!--
-[0:15] Ryan. One sentence: we trained a DQN agent to trade BTC hourly. The question is whether it beats buy & hold and simply staying out of the market. Then we tell you how we tested that honestly.
+[0:10] Ryan. One sentence: we trained a DQN agent to trade BTC hourly. The question is whether it beats buy & hold and simply staying out of the market. Then we tell you how we tested that honestly.
 source: README.md, issue #2
 -->
 
@@ -41,7 +42,7 @@ layout: two-cols
 | eval | 2026-08-17 → 2026-09-17 | run **once** at the end |
 
 <!--
-[0:45] Ryan. The agent picks one of five positions every hour; it pays a fee each time it changes position and is rewarded with the hourly log return. Train, val and eval are fixed dates; the eval month has never been looked at and is used exactly once. Note the train market fell 44%, so the agent learns in a falling market.
+[0:40] Ryan. The agent picks one of five positions every hour; it pays a fee each time it changes position and is rewarded with the hourly log return. Train, val and eval are fixed dates; the eval month has never been looked at and is used exactly once. Note the train market fell 44%, so the agent learns in a falling market.
 source: issue #2 (interface contract: periods, positions, fees, reward); results/baselines_trainval.md (market −44.0% train, −4.3% val); results/hypotheses.md W8 (observation = 5 features + 2 position features)
 -->
 
@@ -52,7 +53,7 @@ source: issue #2 (interface contract: periods, positions, fees, reward); results
 <img src="/figures/01_price_regimes.png" class="h-95 mx-auto" />
 
 <!--
-[0:35] Ryan. Train is one year of mostly falling prices, 7 of 11 months down, with a −52.9% peak-to-trough. Val is short and mildly down. The grey dashed windows are the three walk-forward val windows we use later. Everything that follows has to be read against this regime change.
+[0:30] Ryan. Train is one year of mostly falling prices, 7 of 11 months down, with a −52.9% peak-to-trough. Val is short and mildly down. The grey dashed windows are the three walk-forward val windows we use later. Everything that follows has to be read against this regime change.
 source: results/hypotheses.md (market context: 7 of 11 months down, peak-to-trough −52.9%); reports/figures/01_price_regimes.png
 -->
 
@@ -66,7 +67,7 @@ source: results/hypotheses.md (market context: 7 of 11 months down, peak-to-trou
 - **Selection:** checkpoint every 10k steps, scored on val; we report **best and final** weights, ≥ 3 seeds
 
 <!--
-[0:40] Adrian. The action space is small and discrete, so a Q-network fits naturally; replay lets us squeeze one year of hourly data. We tried Double DQN against Q overestimation and a Dueling head. From the start we report both the best checkpoint and the final weights, over several seeds, because one seed lies.
+[0:35] Adrian. The action space is small and discrete, so a Q-network fits naturally; replay lets us squeeze one year of hourly data. We tried Double DQN against Q overestimation and a Dueling head. From the start we report both the best checkpoint and the final weights, over several seeds, because one seed lies.
 source: results/hypotheses.md (baseline: 300k steps, val eval every 10k steps; rules: seeds, best and final); configs/dqn_baseline.yaml
 -->
 
@@ -97,7 +98,7 @@ source: results/baselines_trainval.md (always flat +4.3%, MA crossover +21.0% tr
 <img src="/figures/02_best_vs_final.png" class="h-95 mx-auto" />
 
 <!--
-[0:40] Adrian. The best checkpoint gets +22.3% val excess, but it is the maximum of 30 noisy evals on the same window used to pick it. The final weights keep only +5.4%. That is W1, noisy selection, and W4, drift between best and final. From here on we judge configs on final weights.
+[0:35] Adrian. The best checkpoint gets +22.3% val excess, but it is the maximum of 30 noisy evals on the same window used to pick it. The final weights keep only +5.4%. That is W1, noisy selection, and W4, drift between best and final. From here on we judge configs on final weights.
 source: results/hypotheses.md "Algorithm" table (best +22.3 ± 3.3%, final +5.4 ± 7.9%); W1, W4; reports/figures/02_best_vs_final.png
 -->
 
@@ -114,7 +115,7 @@ source: results/hypotheses.md "Algorithm" table (best +22.3 ± 3.3%, final +5.4 
 | W5 | Memorises the train path | train Sharpe 7–12 vs val ≈ 0–2.9 |
 
 <!--
-[0:45] Ryan. Five weaknesses from the baseline analysis. The agent is mostly short because train fell; it trades hundreds of times; and it reaches train Sharpe 7 to 12 by memorising one 7,296-hour path, about 41 times over. Each weakness became one hypothesis with one change.
+[0:40] Ryan. Five weaknesses from the baseline analysis. The agent is mostly short because train fell; it trades hundreds of times; and it reaches train Sharpe 7 to 12 by memorising one 7,296-hour path, about 41 times over. Each weakness became one hypothesis with one change.
 source: results/hypotheses.md W1–W5 and the 3-seed table at the top (+23.0% / +4.5%, Sharpe 2.64 / 0.03)
 -->
 
@@ -128,7 +129,7 @@ source: results/hypotheses.md W1–W5 and the 3-seed table at the top (+23.0% / 
 - 13 one-change experiments vs Dueling: **none beats it**; differences sit inside seed noise
 
 <!--
-[0:40] Adrian. Double DQN was worse on final weights for every seed. Dueling looked best on the single window at +12.1%. Then 13 one-change experiments: longer history, sub-episodes, fewer steps, gammas, learning rates. None beat Dueling, and most gaps were within the ±10 points of seed noise.
+[0:35] Adrian. Double DQN was worse on final weights for every seed. Dueling looked best on the single window at +12.1%. Then 13 one-change experiments: longer history, sub-episodes, fewer steps, gammas, learning rates. None beat Dueling, and most gaps were within the ±10 points of seed noise.
 source: results/hypotheses.md "Algorithm" and "W5 and hyperparameters" tables; reports/figures/03_group_hparam.png
 -->
 
@@ -142,7 +143,7 @@ source: results/hypotheses.md "Algorithm" and "W5 and hyperparameters" tables; r
 - 3 folds × 5 seeds: no config's final weights reliably beat always flat (+2.5% fold mean)
 
 <!--
-[0:50] Adrian. We moved to three walk-forward folds with markets of +9.1%, −12.4% and −4.3%. The single-window winner collapsed: Dueling went from +12.1% to −14.8% on the same window with just two more months of training. Rankings from one window are not reliable, so every later result is on wf3.
+[0:45] Adrian. We moved to three walk-forward folds with markets of +9.1%, −12.4% and −4.3%. The single-window winner collapsed: Dueling went from +12.1% to −14.8% on the same window with just two more months of training. Rankings from one window are not reliable, so every later result is on wf3.
 source: results/hypotheses.md W6; results/walkforward_wf3.md; reports/figures/03_walkforward.png
 -->
 
@@ -156,7 +157,7 @@ source: results/hypotheses.md W6; results/walkforward_wf3.md; reports/figures/03
 - Dueling + γ 0.999, **vote** ensembles: **+5.0 / +11.1 / +9.2 / +6.0%** vs always flat +2.5%
 
 <!--
-[0:45] Adrian. The baseline's first ensemble looked great, but two disjoint seed sets were negative, so it was a lucky draw. Dueling with gamma 0.999 and a majority vote is the one variant that holds across all four seed sets. It is our leading candidate, though only modestly above always flat.
+[0:40] Adrian. The baseline's first ensemble looked great, but two disjoint seed sets were negative, so it was a lucky draw. Dueling with gamma 0.999 and a majority vote is the one variant that holds across all four seed sets. It is our leading candidate, though only modestly above always flat.
 source: results/hypotheses.md W7; results/ensembles_wf3.md; reports/figures/03_ensembles.png
 -->
 
@@ -173,7 +174,7 @@ source: results/hypotheses.md W7; results/ensembles_wf3.md; reports/figures/03_e
 Note: `feature_close` and `feature_open` have ρ = −1 → the agent sees 4 inputs, not 5.
 
 <!--
-[0:45] Ryan. Raw history windows made the agent memorise more and trade more. Regularisation cut the train–val gap from 6.7 to as low as 1.1 but did not improve val; dropout's lower turnover is the useful by-product. W10, Ryan's compact feature sets, is still running. Also, two of the five default features are the same information.
+[0:40] Ryan. Raw history windows made the agent memorise more and trade more. Regularisation cut the train–val gap from 6.7 to as low as 1.1 but did not improve val; dropout's lower turnover is the useful by-product. W10, Ryan's compact feature sets, is still running. Also, two of the five default features are the same information.
 source: results/hypotheses.md W8, W9, W10; results/w8_common_span.md; results/w9_regularisation.md; issue #2 comment 2026-12-02 (ρ = −1.0000)
 -->
 
@@ -187,7 +188,7 @@ source: results/hypotheses.md W8, W9, W10; results/w8_common_span.md; results/w9
 - Baseline DQN vote ensembles: −15.3% · confirmation on cf3: **pending**
 
 <!--
-[0:45] Adrian. On wf3, the candidate's vote ensembles average +7.8% excess against +2.5% for always flat; the baseline's ensembles average −15.3%. This is still selected on wf3, so it gets one confirmation on three untouched windows, cf3, with a pre-declared rule. That run has not happened yet.
+[0:40] Adrian. On wf3, the candidate's vote ensembles average +7.8% excess against +2.5% for always flat; the baseline's ensembles average −15.3%. This is still selected on wf3, so it gets one confirmation on three untouched windows, cf3, with a pre-declared rule. That run has not happened yet.
 source: reports/figures/03_final_summary.png (middle panel: +7.8%, −15.3%); results/hypotheses.md (final-confirmation protocol; leading candidate)
 -->
 
@@ -200,7 +201,7 @@ source: reports/figures/03_final_summary.png (middle panel: +7.8%, −15.3%); re
 <div class="text-center mt-8">Run once, final agent + buy & hold + always flat + random + MA crossover</div>
 
 <!--
-[0:30] Adrian. The eval month is run exactly once, at the end, with the unmodified evaluate_agent. Status: pending; eval/eval_log.json does not exist yet.
+[0:20] Adrian. The eval month is run exactly once, at the end, with the unmodified evaluate_agent. Status: pending; eval/eval_log.json does not exist yet.
 source: results/hypotheses.md (eval period untouched); eval/ (absent)
 -->
 
@@ -214,7 +215,7 @@ source: results/hypotheses.md (eval period untouched); eval/ (absent)
 - **Limitations:** cf3 is held out from selection, not unseen; many comparisons on wf3; one asset; a one-month eval.
 
 <!--
-[0:45] Ryan. Three lessons: compare against doing nothing, never trust one window or one seed, and regularising alone doesn't create an edge. Limits: cf3 months were in earlier training data, we compared many configs on wf3, it's one asset and the eval is one month. Thank you.
+[0:40] Ryan. Three lessons: compare against doing nothing, never trust one window or one seed, and regularising alone doesn't create an edge. Limits: cf3 months were in earlier training data, we compared many configs on wf3, it's one asset and the eval is one month. Thank you.
 source: results/hypotheses.md W6 (±14–19 points), W7 conclusion, W9 interpretation, final-confirmation protocol caveat
 -->
 
@@ -228,7 +229,7 @@ class: text-center
 Backup slides follow
 
 <!--
-[0:00] End. Main-slide times sum to 9:20.
+[0:00] End. Main-slide times sum to 8:10; ~1:50 buffer for handover and pauses (10:00 total).
 -->
 
 ---
