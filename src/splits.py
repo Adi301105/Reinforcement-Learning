@@ -4,6 +4,12 @@ Keeps the contract signatures so training can start before Ryan's data pipeline
 is ready. It will be REPLACED by Ryan's implementation (issue #2) without
 changing the signatures. Only the notebook's "default" feature set is supported.
 
+The data layer (Binance download, validate_hourly, KNOWN_GAPS gap-fill, dated cache,
+EVAL_START / EVAL_END / DATA_DIR) now lives in src/data.py; its names are re-exported here.
+Only _load_raw reads this module's DATA_DIR / _download / KNOWN_GAPS (so monkeypatching them
+here reaches it); the re-exported helpers themselves use src.data's names, so patch those in
+src.data when calling a helper directly.
+
 Hard rule: with ``include_eval=False`` nothing at or after ``val_end`` (which
 must be <= EVAL_START) is downloaded, loaded or returned.
 """
@@ -13,153 +19,36 @@ from __future__ import annotations
 import functools
 import json
 import numbers
-import ssl
-import time
 from pathlib import Path
-from urllib.parse import urlencode
-from urllib.request import urlopen
 
-import certifi
 import numpy as np
 import pandas as pd
 
-# Fixed evaluation window shared by all students; end is exclusive.
-EVAL_START = pd.Timestamp("2026-08-17", tz="UTC")
-EVAL_END = pd.Timestamp("2026-09-17", tz="UTC")
-WARMUP = pd.Timedelta(days=7)
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+from src.data import (  # noqa: F401  (re-exported: tests and train.py use them through src.splits)
+    DATA_DIR,
+    EVAL_END,
+    EVAL_START,
+    KNOWN_GAPS,
+    _download,
+    _fill_known_gaps,
+    _recorded_filled_hours,
+    _utc,
+    load_ohlcv,
+    validate_hourly,
+)
 
-# Hours that Binance does not serve (exchange outage) and that may be filled with ONE flat candle
-# each (open = high = low = close = previous close, volume = 0). Any other missing hour still makes
-# validate_hourly raise. A known gap may only ever touch TRAINING data (checked in _build_splits).
-KNOWN_GAPS = frozenset({
-    pd.Timestamp("2023-03-24 13:00", tz="UTC"),  # Binance spot outage, 2023-03-24 (no 13:00 candle)
-})
+WARMUP = pd.Timedelta(days=7)
 
 DEFAULT_FEATURES = ["feature_close", "feature_open", "feature_high", "feature_low", "feature_volume"]
 
 
-def _utc(value) -> pd.Timestamp:
-    """datetime.date / str / Timestamp -> tz-aware UTC Timestamp."""
-    ts = pd.Timestamp(value)
-    return ts.tz_localize("UTC") if ts.tz is None else ts.tz_convert("UTC")
-
-
-# --- notebook port: validation and Binance download ------------------------------------------
-
-def validate_hourly(frame, start, end, label):
-    """Verbatim from the notebook."""
-    expected = pd.date_range(start, end, freq="h", inclusive="left")
-    missing = expected.difference(frame.index)
-    unexpected = frame.index.difference(expected)
-    if (frame.empty or frame.index.has_duplicates or not frame.index.is_monotonic_increasing
-            or len(missing) or len(unexpected)):
-        raise ValueError(f"{label}: incomplete/invalid hourly data; "
-                         f"missing={len(missing)}, unexpected={len(unexpected)}, "
-                         f"first missing={missing[:5].tolist()}")
-    values = frame[["open", "high", "low", "close", "volume"]]
-    if not np.isfinite(values.to_numpy()).all():
-        raise ValueError(f"{label}: non-finite OHLCV values")
-    if ((values[["open", "high", "low", "close"]] <= 0).any().any()
-            or (values["volume"] < 0).any()
-            or (values["high"] < values[["open", "low", "close"]].max(axis=1)).any()
-            or (values["low"] > values[["open", "high", "close"]].min(axis=1)).any()):
-        raise ValueError(f"{label}: invalid OHLCV values")
-    print(f"{label}: {len(frame):,} candles, {frame.index.min()} to {frame.index.max()}; no missing hours")
-
-
-def _download(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
-    """Hourly BTCUSDT klines with open time in [start, end), as in the notebook."""
-    rows = []
-    cursor = int(start.timestamp() * 1000)
-    end_ms = int(end.timestamp() * 1000)
-    while cursor < end_ms:
-        query = urlencode(dict(symbol="BTCUSDT", interval="1h", startTime=cursor,
-                               endTime=end_ms - 1, limit=1000))
-        with urlopen("https://data-api.binance.vision/api/v3/klines?" + query, timeout=30,
-                     context=ssl.create_default_context(cafile=certifi.where())) as response:
-            batch = json.load(response)
-        if not isinstance(batch, list) or not batch:
-            raise RuntimeError(f"Binance returned no usable data at {cursor}: {batch}")
-        next_cursor = int(batch[-1][0]) + 3_600_000
-        if next_cursor <= cursor:
-            raise RuntimeError("Binance pagination did not advance")
-        rows.extend(batch)
-        cursor = next_cursor
-        time.sleep(0.1)
-    df = pd.DataFrame([row[1:6] for row in rows],
-                      columns=["open", "high", "low", "close", "volume"], dtype=float,
-                      index=pd.to_datetime([row[0] for row in rows], unit="ms", utc=True))
-    df.index.name = "date_open"
-    df["date_close"] = pd.to_datetime([row[6] for row in rows], unit="ms", utc=True)
-    return df
-
-
-def _fill_known_gaps(df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
-    """Insert one flat candle per missing hour in [start, end) that is in KNOWN_GAPS.
-
-    Flat candle: open = high = low = close = the previous candle's close, volume = 0,
-    date_close = date_open + 1 h - 1 ms (Binance convention). Missing hours NOT in KNOWN_GAPS are
-    left missing, so validate_hourly raises exactly as before. The filled hours are recorded in
-    df.attrs["filled_hours"] (ISO strings, possibly empty).
-    """
-    expected = pd.date_range(start, end, freq="h", inclusive="left")
-    missing = expected.difference(df.index)
-    to_fill = sorted(t for t in missing if t in KNOWN_GAPS)
-    if any(t >= EVAL_START for t in to_fill):
-        raise ValueError(f"known gap(s) {to_fill} reach the eval period (>= {EVAL_START}); never filled")
-    if len(missing) > len(to_fill):  # unknown gaps: no filling at all, validate_hourly raises
-        df.attrs["filled_hours"] = []
-        return df
-    filled = df
-    for t in to_fill:
-        prev = filled.loc[filled.index < t]
-        if prev.empty:
-            raise ValueError(f"known gap {t} has no previous candle to copy the close from")
-        close = float(prev["close"].iloc[-1])
-        row = pd.DataFrame({"open": close, "high": close, "low": close, "close": close, "volume": 0.0},
-                           index=pd.DatetimeIndex([t], name=df.index.name))
-        if "date_close" in df.columns:
-            row["date_close"] = t + pd.Timedelta(hours=1) - pd.Timedelta(milliseconds=1)
-        filled = pd.concat([filled, row[df.columns]]).sort_index()
-        print(f"filled known gap {t.isoformat()} with a flat candle (close {close}, volume 0)")
-    filled.attrs["filled_hours"] = [t.isoformat() for t in to_fill]
-    return filled
-
-
-def _recorded_filled_hours(df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp) -> list[str]:
-    """filled_hours of a cached frame: from attrs if present, else the flat zero-volume KNOWN_GAPS rows."""
-    if "filled_hours" in df.attrs:
-        return list(df.attrs["filled_hours"])
-    out = []
-    for t in sorted(KNOWN_GAPS):
-        if start <= t < end and t in df.index:
-            r = df.loc[t]
-            if r["volume"] == 0 and r["open"] == r["high"] == r["low"] == r["close"]:
-                out.append(t.isoformat())
-    return out
-
-
 def _load_raw(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
-    """Validated hourly OHLCV for [start, end), cached as data/binance-BTCUSDT-1h-<start>-<end>.pkl.
+    """Validated hourly OHLCV for [start, end): src.data.load_ohlcv with this module's DATA_DIR.
 
-    Allow-listed missing hours (KNOWN_GAPS) are filled before validation (_fill_known_gaps) and the
-    filled frame is cached; df.attrs["filled_hours"] lists them. Module-level so tests can
-    monkeypatch it (offline).
+    Module-level so tests can monkeypatch it (offline). DATA_DIR, _download and KNOWN_GAPS are read
+    from this module at call time, so monkeypatching them here still reaches load_ohlcv.
     """
-    path = DATA_DIR / f"binance-BTCUSDT-1h-{start:%Y%m%d%H}-{end:%Y%m%d%H}.pkl"
-    if path.exists():
-        df = pd.read_pickle(path)
-        validate_hourly(df, start, end, "Cached data")
-        df.attrs["filled_hours"] = _recorded_filled_hours(df, start, end)
-        for t in df.attrs["filled_hours"]:
-            print(f"filled known gap {t} (from cache)")
-        return df
-    df = _fill_known_gaps(_download(start, end), start, end)
-    validate_hourly(df, start, end, "Downloaded data")
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    df.to_pickle(path)
-    return df
+    return load_ohlcv(start, end, cache_dir=DATA_DIR, download=_download, known_gaps=KNOWN_GAPS)
 
 
 # --- features ------------------------------------------------------------------------------
