@@ -1,0 +1,32 @@
+{
+  "config_name": "dqn_dueling_selsharpe",
+  "parent": "dqn_dueling",
+  "fold": 1,
+  "fold_set": "wf3",
+  "train_start": "2025-02-17",
+  "val_start": "2026-02-17",
+  "val_end": "2026-04-17",
+  "members": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "weights": "final",
+  "status": "ok",
+  "val_portfolio_return": 0.48228301734019285,
+  "val_market_return": 0.09111756146023975,
+  "val_excess_return": 0.3911654558799531,
+  "val_sharpe": 3.2251194601921847,
+  "val_max_drawdown": 0.19176799498040953,
+  "val_n_trades": 779,
+  "val_time_in_market": 0.9943462897526502,
+  "val_action_dist": {
+    "-1": 0.4318021201413428,
+    "0": 0.005653710247349823,
+    "0.5": 0.01060070671378092,
+    "1": 0.005653710247349823,
+    "2": 0.5462897526501767
+  }
+}

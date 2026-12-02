@@ -89,6 +89,25 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - Configs are compared on final weights over 3 folds × 5 seeds, plus the number of (fold, seed) pairs that beat the parent.
   - A 5-seed ensemble (mean Q-values of the final weights) is added as an evaluation-only variant.
 - **Caveat:** the folds share training data (fold 1's val months are inside fold 3's training year), so they are not independent samples.
+- **Result (wf3, run at 2db79aa; full report in `results/walkforward_wf3.md`):** W6 is confirmed, strongly. Val market return per fold: +9.1% / −12.4% / −4.3%. Always-flat therefore has an excess of −9.1 / +12.4 / +4.3%, mean **+2.5%**.
+  - **The single-window ranking does not survive.** On the *same* val window (fold 3 = 2026-06-17 → 08-17), but training from 2025-06-17 instead of 2025-08-17 (2 more months of data), `dqn_dueling`'s final val excess goes from +12.1 ± 6.3% (5/5 seeds positive) to **−14.8 ± 2.8% (5/5 seeds negative)**. The baseline goes from +5.4% to −4.9%. Earlier conclusions drawn from the single window ("Dueling is the best config") are not reliable.
+  - **Final weights, mean ± std over 3 folds × 5 seeds:**
+
+    | Config | Excess | Pairs beating `dqn_baseline` | Pairs beating always-flat |
+    |---|---|---|---|
+    | dqn_baseline | +0.8 ± 18.9% | — | 8/15 |
+    | dqn_dueling | −9.6 ± 14.2% | 3/15 | 2/15 |
+    | Dueling + γ 0.999 | +2.0 ± 13.9% | 9/15 | 7/15 |
+    | Dueling + lr 1e-3 (about 63 trades) | −0.9 ± 13.3% | 7/15 | 5/15 |
+    | Dueling + positions [0, 1] | −0.3 ± 7.5% | 7/15 | 3/15 |
+    | Dueling + 100k steps | −7.7 ± 9.4% | 6/15 | 2/15 |
+    | Dueling + 2-year history (600k steps) | −3.8 ± 14.8% | 6/15 | 3/15 |
+
+    - `select_metric: sharpe` leaves the final weights identical to `dqn_dueling`, as it should; its best checkpoint differs only in fold 2.
+    - **No single config's final weights reliably beat always-flat or buy & hold.** The pair counts sit near chance.
+  - **Best checkpoints average +12% to +36% excess.** These are selected on the same val windows, so they are optimistic (W1).
+  - **The seed ensemble (mean Q of the 5 final weights) is the most promising signal.** The `dqn_baseline` ensemble gets **+17.2 / +26.1 / +7.7%** excess (Sharpe 2.38 / 1.91 / 0.32), so it beats always-flat and buy & hold in **all 3 folds**. Its individual seeds average +0.8%. No other config's ensemble is positive in all folds; `dqn_dueling`'s is +39.1 / +1.2 / −18.5%.
+  - **Caveat:** this is only 3 folds. It should be confirmed, for example with more folds or more seeds per ensemble, before it is relied on.
 
 ## Results so far (val, 5 seeds, seed-paired vs parent)
 
@@ -100,7 +119,7 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
 | **dqn_dueling** | **+12.1 ± 6.3% (5/5 better)** | **0.93 ± 0.72** | +25.3 ± 6.1% | 2.92 ± 0.53 | 9.6 ± 1.6 |
 
 - **W4 is not supported for Double DQN:** it is worse on final weights on every seed.
-- **Dueling becomes the new parent.**
+- **Dueling becomes the new parent.** (Superseded by W6: under walk-forward, Dueling is worse than the baseline.)
 
 ### W5 and hyperparameters (parent `dqn_dueling`), run b74faa1
 "Better" counts the seeds where final val excess return beats `dqn_dueling` on the same seed.

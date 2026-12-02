@@ -1,0 +1,32 @@
+{
+  "config_name": "dqn_dueling",
+  "parent": "dqn_baseline",
+  "fold": 3,
+  "fold_set": "wf3",
+  "train_start": "2025-06-17",
+  "val_start": "2026-06-17",
+  "val_end": "2026-08-17",
+  "members": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "weights": "final",
+  "status": "ok",
+  "val_portfolio_return": -0.22739868664187335,
+  "val_market_return": -0.0426179604261796,
+  "val_excess_return": -0.18478072621569375,
+  "val_sharpe": -3.398178851337351,
+  "val_max_drawdown": 0.2689981238508359,
+  "val_n_trades": 675,
+  "val_time_in_market": 0.9569377990430622,
+  "val_action_dist": {
+    "-1": 0.3246753246753247,
+    "0": 0.0430622009569378,
+    "0.5": 0.0177717019822283,
+    "1": 0.5037593984962406,
+    "2": 0.11073137388926863
+  }
+}

@@ -1,0 +1,3 @@
+Cached data: 19,128 candles, 2024-02-10 00:00:00+00:00 to 2026-04-16 23:00:00+00:00; no missing hours
+train: 17,544 candles, 2024-02-17 00:00:00+00:00 to 2026-02-16 23:00:00+00:00; no missing hours
+val: 1,416 candles, 2026-02-17 00:00:00+00:00 to 2026-04-16 23:00:00+00:00; no missing hours
