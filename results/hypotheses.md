@@ -237,6 +237,42 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
   - **Interpretation:** memorisation is not the only reason val is weak. Cutting the train − val gap from 6.7 to 1–4 does not by itself produce a val edge with the current 5 features. Dropout's lower turnover and lower seed spread are the most useful by-products, and are relevant to W3 (overtrading) and W7 (seed variance).
   - **Leading candidate unchanged.** Dropout 0.2 is not promoted, because it failed the pre-declared criterion 3. Whether it becomes a confirmation candidate is a separate decision, to be written into the protocol before the cf3 run.
 
+### W10. Compact multi-horizon features give the agent usable signal
+- **Evidence:**
+  - **What the agent sees:** the `default` features are one hour of price action (1-hour return, open/high/low relative to close, volume relative to its 7-day max). The agent has no view of trend, momentum, volatility regime or time of day.
+  - **W8:** giving it that history as raw stacked hours (168 or 504 inputs) caused memorisation, not signal.
+  - **W9:** less memorisation alone did not create a val edge with these 5 features.
+  - **So the open question:** do a few *summarised* longer-horizon inputs help, i.e. Ryan's compact feature sets (`src/features.py`), each `default` plus one group, 9–10 features?
+  - **Outliers:** on real wf3 data some z-scored val features reach about 14 standard deviations, so the sets are tested with the ±5 clip on.
+- **Hypothesis:** adding one compact group of longer-horizon features (`returns_vol`, `technical` or `time`) improves final-weight val excess over the same config without it.
+- **Planned experiment (wf3 folds; seeds 0–14; final weights; val only):**
+  - **Configs, one change each vs their parent:**
+
+    | Config | Parent | Change |
+    |---|---|---|
+    | `dqn_dueling_gamma0999_clip5` (clip control) | `dqn_dueling_gamma0999` | `data.clip` 5 |
+    | `dqn_dueling_gamma0999_clip5_rv` | `..._clip5` | `data.feature_set` returns_vol (10 features) |
+    | `dqn_dueling_gamma0999_clip5_tech` | `..._clip5` | `data.feature_set` technical (9 features) |
+    | `dqn_dueling_gamma0999_clip5_time` | `..._clip5` | `data.feature_set` time (9 features) |
+    | `dqn_dueling_gamma0999_clip5_drop02` (dropout control) | `..._clip5` | `agent.dropout` 0.2 |
+    | `dqn_dueling_gamma0999_clip5_drop02_rv` | `..._clip5_drop02` | `data.feature_set` returns_vol |
+    | `dqn_dueling_gamma0999_clip5_drop02_tech` | `..._clip5_drop02` | `data.feature_set` technical |
+    | `dqn_dueling_gamma0999_clip5_drop02_time` | `..._clip5_drop02` | `data.feature_set` time |
+
+  - **Clip:** `data.clip` 5 clips every z-scored feature to [−5, 5] after normalisation, the same way in train, val and eval. Default off, so all earlier runs stay valid.
+  - **Same val span:** all sets keep the same train and val rows; only `technical`'s warm-up loads 7 more days before `train_start`. So no span correction is needed.
+  - **Report:** the W9 format. Single seeds (45 (fold, seed) pairs), **vote** ensembles s0-4, s5-9, s10-14 and s5-14 (mean-Q as secondary), the train − val Sharpe gap, trades, and per-fold results (single-seed mean and vote ensembles per fold), with always-flat per fold for reference.
+- **How it's judged** (fixed before the results), each child against its own parent on the same folds and seeds, final weights, val:
+  1. **Single seeds:** final val excess beats the parent in at least 23 of the 45 pairs, and the mean over folds × seeds is higher.
+  2. **Vote ensembles:** the fold-mean excess is higher than the parent's same ensemble in at least 3 of the 4 seed sets.
+  - **Verdict per comparison:** **better** if 1 and 2 both hold; **worse** if the parent satisfies 1 and 2 against the child; **inconclusive** otherwise. The train − val gap and trades are reported but are not criteria.
+  - **Per feature set:** **supported** if it is *better* in at least one of its two comparisons (without dropout, vs `_clip5`; with dropout, vs `_clip5_drop02`) and *worse* in neither.
+  - **W10 overall** is supported if at least one feature set is supported.
+  - **Controls (not part of the W10 verdict):**
+    - **Clip vs `dqn_dueling_gamma0999`:** expected to be close to neutral. If it is *worse*, the feature-set comparisons still stand (they are made against a clipped parent), but clipping is not carried forward.
+    - **`_clip5_drop02` vs `_clip5`:** repeats W9's dropout comparison with the clip on.
+  - **Multiple comparisons:** these are 8 comparisons on a fold set used many times. A supported feature set is not confirmed by this. To be *named* a confirmation candidate (written into the protocol before the cf3 run), its config's vote ensembles must also beat always-flat's fold mean (+2.5%) in at least 3 of the 4 seed sets.
+
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
 - **Confirmation folds (cf3):** 3 val windows of 2 months, each training on the **1 year** before its val window (calendar years, end-exclusive, UTC):
