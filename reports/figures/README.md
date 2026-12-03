@@ -18,11 +18,16 @@ market (buy & hold), in %. Colours: blue = `dqn_baseline`, orange = leading cand
 | `03_walkforward.png` | `fig_walkforward` | `analysis/03_experiments.ipynb` |
 | `03_ensembles.png` | `fig_ensembles` | `analysis/03_experiments.ipynb` |
 | `03_final_summary.png` | `fig_final_summary` | `analysis/03_experiments.ipynb` |
+| `02_baselines.png` | `fig_baselines` | `analysis/02_baseline.ipynb` |
+| `03_all_configs_wf3.png` | `fig_all_configs_wf3` | `analysis/03_experiments.ipynb` |
+| `01_timeline.png` | `fig_timeline` (reads `configs/folds/*.yaml`) | `analysis/03_experiments.ipynb` |
+| `03_cf3.png` | `fig_cf3` (final confirmation, vote ensembles) | `analysis/03_experiments.ipynb` |
+| `03_eval.png` | `fig_eval` (guarded, like the eval slot below) | `analysis/03_experiments.ipynb` |
 
 One `03_group_<group>.png` is written per `group` value found in `results/experiments.csv`, so a
 new group (e.g. features, reward) gets its figure on the next run.
 
-The eval panel of `03_final_summary.png` (`load_eval`) reads exactly what `src.run_eval` writes in
+The eval panel of `03_final_summary.png` and `03_eval.png` (both through `load_eval`) read exactly what `src.run_eval` writes in
 `eval/`: `eval_log.json`, `evaluation_results.csv` (final agent), `baseline_buy_and_hold.csv` and
 `baseline_always_flat.csv`, and only once all four exist and the log's status is `complete`. It
 plots mean ± std of `excess_return` over the episodes per agent. Until then it shows "pending".

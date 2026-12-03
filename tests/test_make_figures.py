@@ -90,10 +90,10 @@ def test_only_the_guarded_slot_touches_eval():
         return {f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)
                 for n in ast.walk(f) if isinstance(n, ast.Name) and n.id == name}
 
-    assert users("EVAL_DIR") == {"fig_final_summary"}
+    assert users("EVAL_DIR") == {"fig_final_summary", "fig_eval"}
     assert users("EVAL_CSVS") == {"load_eval"} and users("EVAL_LOG") == {"load_eval"}
     assert {f.name for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)
-            for n in ast.walk(f) if isinstance(n, ast.Name) and n.id == "load_eval"} == {"fig_final_summary"}
+            for n in ast.walk(f) if isinstance(n, ast.Name) and n.id == "load_eval"} == {"fig_final_summary", "fig_eval"}
     # load_eval reads only after checking that every file exists.
     body = inspect.getsource(mf.load_eval)
     assert body.index("p.exists()") < body.index("read_text") < body.index("pd.read_csv")
@@ -101,3 +101,16 @@ def test_only_the_guarded_slot_touches_eval():
     imported = {a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))
                 for a in n.names} | {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     assert not any(str(m).startswith("src") for m in imported)
+
+
+def test_fig_eval_draws_nothing_until_eval_complete(tmp_path):
+    assert mf.fig_eval(tmp_path / "fig", eval_dir=tmp_path / "no_eval") is None
+    _fake_eval(tmp_path / "eval", status="started")
+    assert mf.fig_eval(tmp_path / "fig", eval_dir=tmp_path / "eval") is None
+    assert not (tmp_path / "fig" / "03_eval.png").exists()
+
+
+def test_fig_eval_shows_run_eval_results(tmp_path):
+    _fake_eval(tmp_path / "eval")
+    path, table = mf.fig_eval(tmp_path / "fig", eval_dir=tmp_path / "eval")
+    assert path.exists() and len(table) == 3 and "portfolio_%" in table

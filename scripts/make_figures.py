@@ -4,9 +4,10 @@
 
 Run from the repo root. Reads only results/*.csv and runs/**/{train_log.csv, summary.json,
 val_history.pkl}: no env run, no data download, no eval-period data. The single exception is
-the guarded eval slot of `fig_final_summary`: `load_eval` reads the files src.run_eval writes in
-EVAL_DIR (eval_log.json + 3 CSVs) only once they all exist and the log says "complete" (written
-once, at the very end, by the final evaluation); otherwise the slot draws "pending".
+the guarded eval figures, `fig_final_summary`'s eval slot and `fig_eval`: through `load_eval`, they
+read the files src.run_eval writes in EVAL_DIR (eval_log.json + 3 CSVs) only once they all exist
+and the log says "complete" (written once, at the very end, by the final evaluation); until then the
+slot draws "pending" and `fig_eval` draws nothing. `fig_timeline` also reads configs/folds/*.yaml.
 
 Each `fig_*` function writes one PNG into `out` and returns (path, table): the table is the
 DataFrame of the numbers drawn, so the notebooks can display and quote them.
@@ -455,7 +456,9 @@ def load_eval(eval_dir: Path) -> pd.DataFrame | None:
         rows.append({"agent": labels[key], "key": key, "n_episodes": len(df),
                      "excess_%": 100 * df["excess_return"].mean(),
                      "std_%": 100 * df["excess_return"].std(),
-                     "market_%": 100 * df["market_return"].mean()})
+                     "market_%": 100 * df["market_return"].mean(),
+                     "portfolio_%": 100 * df["portfolio_return"].mean(),
+                     "portfolio_std_%": 100 * df["portfolio_return"].std()})
     return pd.DataFrame(rows)
 
 
@@ -511,7 +514,7 @@ def fig_final_summary(out: Path = DEFAULT_OUT, results: Path = RESULTS, eval_dir
         ax.set_yticks(y, g.agent, fontsize=9)
         ax.axvline(0, color=C_TEXT, lw=1)
         ax.grid(axis="y", visible=False)
-        ax.set(title=titles[w], xlabel="val excess return vs market (%) — bars ± std")
+        ax.set(title=titles[w], xlabel="val excess return vs market (%), bars ± std")
         lo, hi = ax.get_xlim()
         ax.set_xlim(lo - 10, hi + 6)
     a3 = axes[2]
@@ -532,7 +535,7 @@ def fig_final_summary(out: Path = DEFAULT_OUT, results: Path = RESULTS, eval_dir
         a3.set(title="Eval 2026-08-17 → 09-17 (run once)",
                xlabel=f"eval excess vs market (%)\nmean ± std over {int(ev_tab['n_episodes'].iloc[0])} episodes")
     else:
-        a3.text(0.5, 0.5, "eval: run once\nat the end —\npending", ha="center", va="center",
+        a3.text(0.5, 0.5, "eval: run once\nat the end:\npending", ha="center", va="center",
                 fontsize=13, transform=a3.transAxes, color=C_FLAT)
         a3.set(title="Eval 2026-08-17 → 09-17", xticks=[], yticks=[])
         for sp in a3.spines.values():
@@ -550,8 +553,204 @@ def fig_final_summary(out: Path = DEFAULT_OUT, results: Path = RESULTS, eval_dir
     return _save(fig, out, "03_final_summary"), tab
 
 
-BASELINE_FIGS = [fig_learning_curves, fig_equity_curves, fig_action_distribution, fig_best_vs_final]
-EXPERIMENT_FIGS = [fig_walkforward, fig_ensembles, fig_final_summary]
+def fig_baselines(out: Path = DEFAULT_OUT, results: Path = RESULTS):
+    """The bar to clear: non-RL baselines on train and val, and the baseline DQN (best / final) on val."""
+    b = pd.read_csv(results / "baselines_trainval.csv")
+    g = b.groupby(["baseline", "split"]).excess_return.agg(["mean", "std"]).reset_index()
+    names = {"buy_and_hold": "buy & hold", "always_flat": "always flat", "random": "random (5 seeds)",
+             "ma_crossover": "MA crossover 24/168 h"}
+    single = _seed_runs(load_experiments(results), "single")
+    base = single[single.config_name == BASELINE]
+    dqn = [("baseline DQN, best checkpoint", base.best_val_excess_return),
+           ("baseline DQN, final weights", base.final_val_excess_return)]
+    rows = [(names[k], sp, m, sd) for k, sp, m, sd in g.itertuples(index=False) if k in names]
+    rows += [(n, "val", v.mean(), v.std()) for n, v in dqn]
+    t = pd.DataFrame(rows, columns=["agent", "split", "excess", "std"])
+    order = list(names.values()) + [n for n, _ in dqn]
+    y = np.arange(len(order))[::-1]
+    fig, ax = plt.subplots(figsize=(10, 4.6))
+    for off, sp, colr in ((0.2, "train", "#a8c8f0"), (-0.2, "val", C_BASE)):
+        tt = t[t.split == sp].set_index("agent").reindex(order)
+        vals = 100 * tt["excess"].to_numpy()
+        ax.barh(y + off, vals, 0.38, xerr=100 * tt["std"].fillna(0).to_numpy(), color=colr, label=sp,
+                capsize=2, error_kw={"lw": 1, "ecolor": C_TEXT})
+        sds = 100 * tt["std"].fillna(0).to_numpy()
+        for yi, v, sd in zip(y + off, vals, sds):
+            if np.isfinite(v):
+                end = v + sd if v >= 0 else v - sd
+                ax.annotate(f"{v:+.1f}%", (end, yi), xytext=(4 if v >= 0 else -4, 0), textcoords="offset points",
+                            va="center", ha="left" if v >= 0 else "right", fontsize=9)
+    ax.set_yticks(y, order, fontsize=10)
+    ax.axvline(0, color=C_TEXT, lw=1)
+    ax.grid(axis="y", visible=False)
+    lo, hi = ax.get_xlim()
+    ax.set_xlim(lo - 8, hi + 8)
+    ax.legend(loc="lower right", frameon=False)
+    ax.set(xlabel="excess return vs market (%), mean ± std over seeds",
+           title="The bar to clear: in a falling market, doing nothing beats buying")
+    fig.tight_layout()
+    return _save(fig, out, "02_baselines"), t.assign(excess=lambda x: 100 * x.excess, std=lambda x: 100 * x["std"])
+
+
+def fig_eval(out: Path = DEFAULT_OUT, eval_dir: Path = EVAL_DIR):
+    """The one-shot eval month: portfolio return of the final agent vs buy & hold and always flat.
+
+    Same guard as the eval slot of fig_final_summary: everything comes from load_eval, so nothing
+    is drawn (and None is returned) until the final evaluation is complete.
+    """
+    ev = load_eval(eval_dir)
+    if ev is None:
+        return None
+    colors = {"agent": C_CAND, "buy_and_hold": C_BH, "always_flat": C_FLAT}
+    y = np.arange(len(ev))[::-1]
+    fig, ax = plt.subplots(figsize=(9, 3.6))
+    ax.barh(y, ev["portfolio_%"], xerr=ev["portfolio_std_%"].fillna(0), height=0.6, capsize=3,
+            color=[colors[k] for k in ev["key"]], error_kw={"lw": 1, "ecolor": C_TEXT})
+    for yi, v, sd in zip(y, ev["portfolio_%"], ev["portfolio_std_%"].fillna(0)):
+        ax.annotate(f"{v:+.1f}%", (max(v, 0) + sd, yi), xytext=(6, 0), textcoords="offset points",
+                    va="center", ha="left", fontsize=12, fontweight="bold")
+    # "final agent: <config> (vote, 10 seeds)" -> "final agent\n(vote, 10 seeds)"
+    labels = {"buy_and_hold": "buy & hold", "always_flat": "always flat"}
+    ax.set_yticks(y, [labels.get(k) or "final agent\n(" + a.split("(")[-1] for k, a in zip(ev["key"], ev["agent"])],
+                  fontsize=11)
+    ax.axvline(0, color=C_TEXT, lw=1)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlim(min(-2, ev["portfolio_%"].min() - 2), ev["portfolio_%"].max() + 6)
+    n = int(ev["n_episodes"].iloc[0])
+    ax.set(title=f"Eval 2026-08-17 → 09-17, run once: BTC {ev['market_%'].iloc[0]:+.1f}%",
+           xlabel=f"portfolio return over the eval month (%), mean ± std over {n} episodes")
+    fig.tight_layout()
+    return _save(fig, out, "03_eval"), ev.drop(columns="key")
+
+
+# Interface contract (issue #2): the default split and the locked eval period. Labels only.
+CONTRACT_PERIODS = [("train", "2025-08-17", "2026-06-17"), ("val", "2026-06-17", "2026-08-17"),
+                    ("eval (run once)", "2026-08-17", "2026-09-17")]
+FOLD_CONFIGS = Path("configs/folds")
+
+
+def fig_timeline(out: Path = DEFAULT_OUT, folds_dir: Path = FOLD_CONFIGS):
+    """Every window used: the contract split, the wf3 and cf3 folds (1-year train + 2-month val)."""
+    import yaml
+
+    rows = [("contract", name, pd.Timestamp(a), pd.Timestamp(b)) for name, a, b in CONTRACT_PERIODS]
+    for fs in ("cf3", "wf3"):
+        folds = yaml.safe_load((folds_dir / f"{fs}.yaml").read_text())["folds"]
+        for k, f in enumerate(folds, 1):
+            v0, v1 = pd.Timestamp(f["val_start"]), pd.Timestamp(f["val_end"])
+            rows.append((fs, f"{fs} fold {k} train", v0 - pd.DateOffset(years=1), v0))
+            rows.append((fs, f"{fs} fold {k} val", v0, v1))
+    t = pd.DataFrame(rows, columns=["set", "window", "start", "end"])
+
+    lanes = ["contract", "wf3 fold 1", "wf3 fold 2", "wf3 fold 3", "cf3 fold 1", "cf3 fold 2", "cf3 fold 3"]
+    ypos = {lane: len(lanes) - 1 - i for i, lane in enumerate(lanes)}
+    col = {"train": C_BASE, "val": C_CAND, "eval (run once)": "#c0392b"}
+    fig, ax = plt.subplots(figsize=(12, 4.2))
+    for _, r in t.iterrows():
+        lane = "contract" if r.set == "contract" else r.window.rsplit(" ", 1)[0]
+        kind = r.window if r.set == "contract" else r.window.rsplit(" ", 1)[1]
+        if r.set == "contract":
+            c, alpha = col[kind], 1.0
+        else:
+            c, alpha = (C_OTHER, 0.45) if kind == "train" else ("#6c3fb5" if r.set == "cf3" else C_FLAT, 1.0)
+        ax.barh(ypos[lane], (r.end - r.start).days, left=r.start, height=0.55, color=c, alpha=alpha)
+        if r.set == "contract":
+            ax.text(r.start + (r.end - r.start) / 2, ypos[lane], kind.split(" ")[0], ha="center",
+                    va="center", color="white", fontsize=9, fontweight="bold")
+    ax.axvline(pd.Timestamp(CONTRACT_PERIODS[2][1]), color="#c0392b", ls="--", lw=1.2)
+    ax.set_xlim(t.start.min() - pd.Timedelta(days=20), t.end.max() + pd.Timedelta(days=20))
+    ax.set_yticks(list(ypos.values()), ["contract split", *lanes[1:]], fontsize=10)
+    ax.grid(axis="y", visible=False)
+    from matplotlib.patches import Patch
+    ax.legend(handles=[Patch(color=C_OTHER, alpha=0.45, label="fold train (1 year)"),
+                       Patch(color=C_FLAT, label="wf3 val (selection)"),
+                       Patch(color="#6c3fb5", label="cf3 val (confirmation, once)")],
+              loc="upper left", bbox_to_anchor=(0, -0.12), ncol=3, frameon=False)
+    ax.set(title="Every data window: selection on wf3, one confirmation on cf3, one eval at the end")
+    fig.tight_layout()
+    return _save(fig, out, "01_timeline"), t
+
+
+def fig_all_configs_wf3(out: Path = DEFAULT_OUT, results: Path = RESULTS):
+    """The whole search on wf3: every config's final-weight val excess (single seeds and vote ensembles)."""
+    d = load_experiments(results)
+    wf = _seed_runs(d, "wf3")
+    per_seed = wf.groupby(["config_name", "seed"]).final_val_excess_return.mean().reset_index()
+    s = per_seed.groupby("config_name").final_val_excess_return.agg(["mean", "std", "count"])
+    e = _ensembles(d)
+    vote = e[(e["mode"] == "vote") & (e.fold_set == "wf3")]
+    v = vote.groupby(["config_name", "seeds"]).val_excess_return.mean().groupby("config_name").mean()
+    s["vote_mean"] = v
+    s = s.sort_values("mean")
+    flat = float(wf3_always_flat(results).mean())
+
+    tags = {CANDIDATE: "  (candidate A)", "dqn_dueling_gamma0999_clip5_drop02_tech": "  (candidate B)"}
+
+    def short(c):
+        return (c.replace("dqn_dueling_gamma0999", "γ.999").replace("dqn_dueling", "dueling")
+                .replace("dqn_", "").replace("_", " ")) + tags.get(c, "")
+
+    y = np.arange(len(s))
+    colors = [C_CAND if c == CANDIDATE else C_BASE if c == BASELINE
+              else "#6c3fb5" if c == "dqn_dueling_gamma0999_clip5_drop02_tech" else C_OTHER for c in s.index]
+    fig, ax = plt.subplots(figsize=(8, 0.34 * len(s) + 1.6))
+    ax.errorbar(100 * s["mean"], y, xerr=100 * s["std"], fmt="none", ecolor="#cccccc", lw=1, zorder=1)
+    ax.scatter(100 * s["mean"], y, c=colors, s=40, zorder=3, label="single seeds: mean ± std")
+    m = s["vote_mean"].notna()
+    ax.scatter(100 * s.loc[m, "vote_mean"], y[m.to_numpy()], marker="D", facecolors="none",
+               edgecolors=[c for c, k in zip(colors, m) if k], s=45, zorder=4, label="vote ensembles (mean of seed sets)")
+    ax.axvline(100 * flat, color=C_FLAT, ls="--", lw=1.5, label=f"always flat ({100 * flat:+.1f}%)")
+    ax.axvline(0, color=C_BH, ls=":", lw=2, label="buy & hold (0%)")
+    ax.set_yticks(y, [short(c) for c in s.index], fontsize=10)
+    ax.grid(axis="y", visible=False)
+    ax.legend(loc="lower right", fontsize=9)
+    ax.set(xlabel="wf3 val excess return vs market (%), final weights, mean over 3 folds",
+           title=f"The whole search on wf3: {len(s)} configs vs always flat and buy & hold")
+    fig.tight_layout()
+    tab = (100 * s[["mean", "std", "vote_mean"]]).assign(seeds=s["count"]).rename(
+        columns={"mean": "single_mean_%", "std": "single_std_%", "vote_mean": "vote_mean_%"})
+    return _save(fig, out, "03_all_configs_wf3"), tab
+
+
+def fig_cf3(out: Path = DEFAULT_OUT, results: Path = RESULTS):
+    """The final confirmation (cf3): 10-seed vote ensembles of candidates A and B vs always flat, per fold."""
+    d = load_experiments(results)
+    e = _ensembles(d)
+    c = e[e["path"].astype(str).str.contains("cf3") & (e["mode"] == "vote")]
+    if c.empty:
+        return None
+    names = {CANDIDATE: "A: Dueling + γ 0.999", "dqn_dueling_gamma0999_clip5_drop02_tech": "B: + dropout + technical"}
+    p = c.pivot_table(index="fold", columns="config_name", values="val_excess_return")
+    flat = -c.groupby("fold").val_market_return.first()
+    t = pd.DataFrame({"always flat": flat, **{names.get(k, k): p[k] for k in p.columns}})
+    t.loc["mean"] = t.mean()
+    t.index = [f"c{i}" if i != "mean" else "mean" for i in t.index]
+    series = [("always flat", C_FLAT), (names[CANDIDATE], C_CAND), ("B: + dropout + technical", "#6c3fb5")]
+    x = np.arange(len(t))
+    w = 0.26
+    fig, ax = plt.subplots(figsize=(10, 4.2))
+    for i, (k, colr) in enumerate(series):
+        if k not in t:
+            continue
+        vals = 100 * t[k].to_numpy()
+        ax.bar(x + (i - 1) * w, vals, w, color=colr, label=k)
+        for xi, val in zip(x + (i - 1) * w, vals):
+            ax.annotate(f"{val:+.0f}", (xi, val), xytext=(0, 3 if val >= 0 else -11), textcoords="offset points",
+                        ha="center", fontsize=8)
+    ax.axhline(0, color=C_TEXT, lw=1)
+    ax.axvspan(len(t) - 1.5, len(t) - 0.5, color="#f2f2f2", zorder=0)
+    ax.set_xticks(x, t.index)
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper left", fontsize=9, frameon=False)
+    ax.set(ylabel="val excess return vs market (%)",
+           title="Final confirmation on cf3 (10-seed vote ensembles): both candidates fail")
+    fig.tight_layout()
+    return _save(fig, out, "03_cf3"), 100 * t
+
+
+BASELINE_FIGS = [fig_learning_curves, fig_equity_curves, fig_action_distribution, fig_best_vs_final, fig_baselines]
+EXPERIMENT_FIGS = [fig_walkforward, fig_ensembles, fig_final_summary, fig_all_configs_wf3, fig_cf3,
+                   fig_timeline, fig_eval]
 
 
 def make_all(out: Path = DEFAULT_OUT) -> dict[str, tuple[Path, pd.DataFrame]]:
@@ -561,7 +760,9 @@ def make_all(out: Path = DEFAULT_OUT) -> dict[str, tuple[Path, pd.DataFrame]]:
     for g in experiment_groups():
         res[f"fig_experiment_group[{g}]"] = fig_experiment_group(g, out)
     for f in EXPERIMENT_FIGS:
-        res[f.__name__] = f(out)
+        r = f(out)
+        if r is not None:  # fig_cf3 / fig_eval draw nothing until their results exist
+            res[f.__name__] = r
     return res
 
 

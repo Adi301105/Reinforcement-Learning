@@ -180,6 +180,13 @@ eq"""),
 display(Image(path))
 act"""),
     md("""Seeds 0–2 are mostly short at their best checkpoint, seeds 3–4 mostly long: the short bias of W2 is real but seed-specific (hypotheses.md, W2 update with 5 seeds). The final weights of the same seeds hold quite different mixes."""),
+    md("""## The bar to clear: non-RL baselines vs the baseline DQN
+
+Excess return vs the market on train and val (`results/baselines_trainval.csv`), and the baseline DQN's best checkpoint and final weights on val (5 seeds)."""),
+    code("""path, bars = mf.fig_baselines(OUT)
+display(Image(path))
+bars"""),
+    md("""In a falling market always flat is the strongest simple strategy (+44.0% train, +4.3% val). The MA crossover's +21.0% train excess turns into −4.6% on val. The baseline DQN's final weights (+5.4%) are close to always flat; only its best checkpoint, picked on the same window, looks much better."""),
     md("""## Baseline weakness analysis
 
 Full text with the evidence: `results/hypotheses.md`, W1–W5. The figure below is the compact evidence for **W1 (noisy best-of-30 selection)** and **W4 (drift between best and final weights)**."""),
@@ -239,6 +246,8 @@ for g in groups:
 - **algo** — Double DQN loses to the baseline on every seed (0/5, W4 not supported). Dueling wins 5/5 on the single window but only 3/15 under wf3: the single-window ranking does not survive walk-forward (W6).
 - **hparam** — on the single window no child beats `dqn_dueling` on average; lr 3e-4 and γ 0.95 lose on every seed. Under wf3, γ 0.999 (10/15) and lr 1e-3 (11/15) beat `dqn_dueling`; weight decay 1e-4 is an exact no-op (45 ties).
 - **training** — random sub-episodes (168 h, 720 h) lose on every seed; longer history and 100k steps do not help on the single window. Under wf3, positions [0, 1] beats `dqn_dueling` in 13/15 pairs; selecting by Sharpe leaves the final weights unchanged (0/15 = ties).
+- **features** (W10) — `returns_vol` and `technical` are *worse* than the clipped parent without dropout; with dropout, `technical` and `time` are *better*. Only `time` is supported by the pre-declared rule (better once, worse never), and no config clears the candidacy bar (`results/w10_features.md`).
+- **reward** (W11) — all three rewards (excess log return, trade penalty, drawdown penalty) are *inconclusive* against the plain log return: not supported (`results/w11_rewards.md`).
 - **arch** — observation windows (W8) are rejected: 15/45 and 16/45 pairs on the common span. Smaller networks lose (19/45). Dropout 0.2 is the only child better than its parent on single seeds (28/45) but fails the vote-ensemble criterion, so W9 calls it *memorisation only*."""),
     md("""## Walk-forward summary (wf3)
 
@@ -258,17 +267,46 @@ ens"""),
     md("""- **`dqn_baseline`**: the +17.0% mean-Q ensemble of seeds 0–4 does not replicate: the disjoint seed sets give −11.4% and −14.9%, and the 10-seed ensemble −20.0% (W7 not supported for the baseline).
 - **Dueling + γ 0.999**: all four vote ensembles are above always flat's fold mean (+2.5%): +5.0 / +11.1 / +9.2 / +6.0%, while its single seeds average −1.9%. This is why it is the **current leading candidate** (hypotheses.md, final-confirmation protocol) — still only modestly above always flat.
 - **Dropout 0.2** (W9): its vote ensembles are +4.0 / +17.8 / +1.3 / +4.5%, higher than the parent in only 1 of 4 seed sets."""),
+    md("""## The whole search on wf3
+
+Every config's final-weight val excess on wf3 (mean over the 3 folds): the dot is the mean ± std of its single seeds, the diamond the mean of its vote ensembles (where they exist). Candidate A is orange, candidate B purple, the baseline blue."""),
+    code("""path, search = mf.fig_all_configs_wf3(OUT)
+display(Image(path))
+search.sort_values("single_mean_%", ascending=False)"""),
     md("""## Final summary
 
-`dqn_baseline` vs the leading candidate (Dueling + γ 0.999, vote ensemble of final weights) vs the non-RL baselines. Left: single val window (non-RL baselines from `results/baselines_trainval.csv`). Middle: wf3 fold mean (random and MA crossover were not run on wf3). Right: the eval slot, filled **only** once the single final evaluation (`src.run_eval`) has completed: `eval/eval_log.json` with status *complete* plus `evaluation_results.csv`, `baseline_buy_and_hold.csv` and `baseline_always_flat.csv` (mean ± std of `excess_return` over the episodes). Until then it shows *pending*."""),
+`dqn_baseline` vs the final agent's config (Dueling + γ 0.999, vote ensemble of final weights) vs the non-RL baselines. Left: single val window (non-RL baselines from `results/baselines_trainval.csv`). Middle: wf3 fold mean (random and MA crossover were not run on wf3). Right: the eval slot, filled **only** because the single final evaluation (`src.run_eval`) has completed: `eval/eval_log.json` with status *complete* plus `evaluation_results.csv`, `baseline_buy_and_hold.csv` and `baseline_always_flat.csv` (mean ± std of `excess_return` over the episodes)."""),
     code("""path, summary = mf.fig_final_summary(OUT)
 display(Image(path))
 summary"""),
-    md("""**Conclusions so far (val only):**
+    md("""## Data windows
 
-- No configuration's single seeds reliably beat always flat; the spread across seeds (std of final val excess per config: about 7.5–21 points on wf3, 4–25 on the single window) is as large as any effect we measured.
-- The leading candidate's vote ensembles reach +7.8% on the wf3 fold mean (mean of the 4 seed sets, printed above) vs +2.5% for always flat and −6.2% for the baseline's single seeds. wf3 has been used for many comparisons, so this is selection, not a test: the candidate still has to pass the pre-declared confirmation folds (cf3) before the one-shot eval.
-- **Eval: pending** — run once at the end, with the final agent and the notebook's unmodified `evaluate_agent`."""),
+Every window used: the contract split, the wf3 folds (all selection) and the cf3 folds (one confirmation run), each fold training on the year before its val window (`configs/folds/*.yaml`)."""),
+    code("""path, windows = mf.fig_timeline(OUT)
+display(Image(path))
+windows"""),
+    md("""## Final confirmation (cf3)
+
+The two pre-declared candidates, 10-seed vote ensembles of final weights (seeds 0–9), on the three cf3 windows, against always flat (= −market). Decision rule (hypotheses.md, fixed before the run): mean excess above always flat **and** positive in at least 2 of 3 folds."""),
+    code("""path, cf3 = mf.fig_cf3(OUT)
+display(Image(path))
+cf3.round(1)"""),
+    md("""Both fail: A has a mean of −2.5% against always flat's +16.1% and is positive in 1 of 3 folds; B has −19.7% and 0 of 3 (`results/cf3_confirmation.md`). By the protocol's fallback, A is the final agent, submitted as **unconfirmed**."""),
+    md("""## Eval (run once)
+
+The final agent (A, 10-seed vote) on the eval month 2026-08-17 → 09-17, from the files `src.run_eval` wrote, against buy & hold and always flat."""),
+    code("""res = mf.fig_eval(OUT)
+if res is None:
+    print("eval: not complete")
+else:
+    path, ev = res
+    display(Image(path))
+    display(ev.round(2))"""),
+    md("""**Conclusions:**
+
+- No configuration's single seeds reliably beat always flat on wf3; the spread across seeds (std of final val excess per config: about 7.5–21 points on wf3, 4–25 on the single window) is as large as any effect we measured.
+- The final agent's config had the most consistent vote ensembles on wf3 (+7.8%, mean of 4 seed sets, vs +2.5% for always flat), but that was selection on a heavily reused fold set: on the untouched cf3 windows it failed the pre-declared rule.
+- On the eval month BTC rose 21.1%. The agent made +8.1%: 8 points better than always flat, 13 points behind buy & hold (`results/hypotheses.md`, "Final result")."""),
 ]
 
 META = {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
