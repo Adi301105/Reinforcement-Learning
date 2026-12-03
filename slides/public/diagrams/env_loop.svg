@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 300" font-family="sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+  </defs>
+  <rect x="10" y="100" width="170" height="100" rx="12" fill="#fde9dd" stroke="#f47230" stroke-width="2"/>
+  <text x="95" y="143" text-anchor="middle" font-size="20" font-weight="bold" fill="#191919">Agent</text>
+  <text x="95" y="168" text-anchor="middle" font-size="15" fill="#191919">DQN</text>
+  <rect x="380" y="100" width="170" height="100" rx="12" fill="#e3eefb" stroke="#257de0" stroke-width="2"/>
+  <text x="465" y="135" text-anchor="middle" font-size="20" font-weight="bold" fill="#191919">Market</text>
+  <text x="465" y="160" text-anchor="middle" font-size="14" fill="#191919">BTC/USDT 1h</text>
+  <text x="465" y="180" text-anchor="middle" font-size="14" fill="#191919">fee 0.01% / trade</text>
+  <path d="M95,100 C95,60 465,60 465,96" fill="none" stroke="#333" stroke-width="2" marker-end="url(#ar)"/>
+  <text x="280" y="22" text-anchor="middle" font-size="15" font-weight="bold" fill="#191919">action: a position</text>
+  <text x="280" y="44" text-anchor="middle" font-size="14" fill="#555">short −1 · flat 0 · 0.5 · long 1 · 2× long</text>
+  <path d="M465,200 C465,245 95,245 95,204" fill="none" stroke="#333" stroke-width="2" marker-end="url(#ar)"/>
+  <text x="280" y="266" text-anchor="middle" font-size="15" font-weight="bold" fill="#191919">reward: hourly log return</text>
+  <text x="280" y="288" text-anchor="middle" font-size="14" fill="#555">+ next observation: last candle (5 features) + position</text>
+</svg>
