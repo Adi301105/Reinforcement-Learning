@@ -25,13 +25,15 @@ source: README.md, issue #2
 layout: two-cols
 ---
 
-# The problem and the environment
+# The problem
 
-- **Asset:** BTC/USDT, 1-hour candles (Binance)
-- **Actions:** positions `[-1, 0, 0.5, 1, 2]` (short, flat, half, long, 2× long)
-- **Costs:** 0.01% fee per trade + borrow interest
-- **Reward:** log return of the portfolio, each hour
-- **Observation:** 5 normalised features of the last candle + 2 position features
+<div class="text-xl mt-4 mb-4 text-black"><b>Goal:</b> an RL agent that trades Bitcoin every hour and earns <b>more than simple strategies</b>: buy & hold, or staying out of the market.</div>
+
+- **Each hour** the agent picks a position: short, flat, half, long or 2× long
+- **It pays** 0.01% per trade + borrow interest
+- **It is rewarded** with the hourly log return of its portfolio
+- **It sees** the last candle (5 features) + its own position
+- **Success** = beat both simple strategies on the eval month
 
 ::right::
 
@@ -42,7 +44,7 @@ layout: two-cols
 | eval | 2026-08-17 → 2026-09-17 | run **once** at the end |
 
 <!--
-[0:40] Ryan. The agent picks one of five positions every hour; it pays a fee each time it changes position and is rewarded with the hourly log return. Train, val and eval are fixed dates; the eval month has never been looked at and is used exactly once. Note the train market fell 44%, so the agent learns in a falling market.
+[0:40] Ryan. The problem: can a reinforcement learning agent trade Bitcoin hourly and do better than two simple strategies, buying and holding, or doing nothing? Every hour it picks one of five positions; it pays a fee when it changes position and is rewarded with the hourly log return. Train, val and eval are fixed dates; the eval month has never been looked at and is used exactly once. Note the train market fell 44%, so the agent learns in a falling market.
 source: issue #2 (interface contract: periods, positions, fees, reward); results/baselines_trainval.md (market −44.0% train, −4.3% val); results/hypotheses.md W8 (observation = 5 features + 2 position features)
 -->
 
@@ -83,8 +85,8 @@ Excess return vs the market (buy & hold)
 | Always flat | **+44.0%** | **+4.3%** |
 | Random (5 seeds) | −28.4 ± 15.7% | −10.2 ± 15.7% |
 | MA crossover 24/168 h | +21.0% | −4.6% |
-| Baseline DQN, best checkpoint | — | +22.3 ± 3.3% |
-| Baseline DQN, final weights | — | +5.4 ± 7.9% |
+| Baseline DQN, best checkpoint | n/a | +22.3 ± 3.3% |
+| Baseline DQN, final weights | n/a | +5.4 ± 7.9% |
 
 <!--
 [0:40] Ryan. The honest bar is not zero: in a falling market, doing nothing beats buy & hold by 4.3%. The MA crossover earns +21.0% excess on train but −4.6% on val, so even a classic rule doesn't transfer. The baseline DQN's final weights are +5.4%, barely above flat. 
@@ -104,19 +106,19 @@ source: results/hypotheses.md "Algorithm" table (best +22.3 ± 3.3%, final +5.4 
 
 ---
 
-# Baseline weaknesses W1–W5
+# Baseline weaknesses W1-W5
 
 | | Weakness | Evidence (val) |
 |---|---|---|
 | W1 | Noisy best-of-30 selection | best +23.0% vs final +4.5% |
-| W2 | Short bias from a −44% train market | short on 66–89% of val steps |
-| W3 | Overtrading | 278–879 trades in 1,464 h |
+| W2 | Short bias from a −44% train market | short on 66-89% of val steps |
+| W3 | Overtrading | 278-879 trades in 1,464 h |
 | W4 | Best → final drift | Sharpe 2.64 → 0.03 |
-| W5 | Memorises the train path | train Sharpe 7–12 vs val ≈ 0–2.9 |
+| W5 | Memorises the train path | train Sharpe 7-12 vs val ≈ 0-2.9 |
 
 <!--
 [0:40] Ryan. Five weaknesses from the baseline analysis. The agent is mostly short because train fell; it trades hundreds of times; and it reaches train Sharpe 7 to 12 by memorising one 7,296-hour path, about 41 times over. Each weakness became one hypothesis with one change.
-source: results/hypotheses.md W1–W5 and the 3-seed table at the top (+23.0% / +4.5%, Sharpe 2.64 / 0.03)
+source: results/hypotheses.md W1-W5 and the 3-seed table at the top (+23.0% / +4.5%, Sharpe 2.64 / 0.03)
 -->
 
 ---
@@ -149,7 +151,7 @@ source: results/hypotheses.md W6; results/walkforward_wf3.md; reports/figures/03
 
 ---
 
-# W7: seed ensembles — partly
+# W7: seed ensembles, partly
 
 <img src="/figures/03_ensembles.png" class="h-80 mx-auto" />
 
@@ -163,7 +165,7 @@ source: results/hypotheses.md W7; results/ensembles_wf3.md; reports/figures/03_e
 
 ---
 
-# W8–W11: inputs, capacity, features, rewards
+# W8-W11: inputs, capacity, features, rewards
 
 | | Change | Verdict |
 |---|---|---|
@@ -175,8 +177,8 @@ source: results/hypotheses.md W7; results/ensembles_wf3.md; reports/figures/03_e
 Note: `feature_close` and `feature_open` have ρ = −1 → the agent sees 4 inputs, not 5.
 
 <!--
-[0:40] Ryan. Raw history windows made the agent memorise more and trade more. Regularisation cut the train–val gap from 6.7 to as low as 1.1 but did not improve val; dropout's lower turnover is the useful by-product. W10: compact feature sets passed the rule only through the time features, and no config cleared the candidacy bar; dropout plus technical features had the best wf3 results, so it was declared as an extra candidate. W11: none of the three alternative rewards beat the plain log return. Also, two of the five default features carry the same information.
-source: results/hypotheses.md W8–W11; results/w10_features.md; results/w11_rewards.md; results/w8_common_span.md; results/w9_regularisation.md; issue #2 comment 2026-12-02 (ρ = −1.0000)
+[0:40] Ryan. Raw history windows made the agent memorise more and trade more. Regularisation cut the train-val gap from 6.7 to as low as 1.1 but did not improve val; dropout's lower turnover is the useful by-product. W10: compact feature sets passed the rule only through the time features, and no config cleared the candidacy bar; dropout plus technical features had the best wf3 results, so it was declared as an extra candidate. W11: none of the three alternative rewards beat the plain log return. Also, two of the five default features carry the same information.
+source: results/hypotheses.md W8-W11; results/w10_features.md; results/w11_rewards.md; results/w8_common_span.md; results/w9_regularisation.md; issue #2 comment 2026-12-02 (ρ = −1.0000)
 -->
 
 ---
@@ -221,13 +223,13 @@ source: results/hypotheses.md "Final result"; eval/eval_log.json (status complet
 
 - **No robust edge.** Final agent failed cf3, and on eval made +8.1% but lagged buy & hold by 13 pts.
 - **The bar depends on the regime:** always flat in falling markets, buy & hold in rising ones; the best checkpoint overstates skill.
-- **Seed variance dominates:** ±14–19 pp between seeds; ensembles help only when seeds are near zero.
+- **Seed variance dominates:** ±14-19 pp between seeds; ensembles help only when seeds are near zero.
 - **Less memorisation ≠ more signal** with these features.
 - **Limitations:** cf3 is held out from selection, not unseen; many comparisons on wf3; one asset; a one-month eval.
 
 <!--
 [0:40] Ryan. Bottom line: we did not find a robust edge. The agent failed its confirmation and, in a rising eval month, it made money but trailed buy & hold. Lessons: compare against doing nothing and against holding, never trust one window or one seed, and regularising alone doesn't create an edge. Limits: cf3 months were in earlier training data, we compared many configs on wf3, it's one asset and the eval is one month. Thank you.
-source: results/hypotheses.md "Final result", W6 (±14–19 points), W7 conclusion, W9 interpretation, final-confirmation protocol caveat
+source: results/hypotheses.md "Final result", W6 (±14-19 points), W7 conclusion, W9 interpretation, final-confirmation protocol caveat
 -->
 
 ---
@@ -235,7 +237,7 @@ layout: center
 class: text-center
 ---
 
-# Thank you — questions?
+# Thank you! Questions?
 
 Backup slides follow
 
@@ -317,14 +319,14 @@ layout: section
 | dqn_dueling | −14.9 ± 16.4% | +0.8 ± 14.8% | −14.8 ± 2.8% |
 | Dueling + γ 0.999 | −4.1 ± 13.7% | +7.2 ± 14.6% | +3.0 ± 14.0% |
 
-<!-- source: results/walkforward_wf3.md (per-fold table, seeds 0–4) -->
+<!-- source: results/walkforward_wf3.md (per-fold table, seeds 0-4) -->
 
 ---
 
 # B7. Seed variance
 
 - Baseline, 15 seeds: **−6.2 ± 10.1%** fold-mean excess; s0-4 +0.8%, s5-9 −11.8%, s10-14 −7.6%
-- Disjoint 5-seed ensembles of the baseline differ by 23–32 pp per fold (mean-Q)
+- Disjoint 5-seed ensembles of the baseline differ by 23-32 pp per fold (mean-Q)
 - Dueling + γ 0.999 single seeds: −1.9 ± 8.9%
 
 <!-- source: results/ensembles_wf3.md; results/hypotheses.md W7 -->
@@ -348,7 +350,7 @@ layout: section
 | W11 rewards | not supported |
 | cf3 confirmation | A and B fail; A submitted unconfirmed |
 
-<!-- source: results/hypotheses.md W1–W11, "Final result", results/cf3_confirmation.md and "Results so far"; results/walkforward_wf3.md (selsharpe identical final weights) -->
+<!-- source: results/hypotheses.md W1-W11, "Final result", results/cf3_confirmation.md and "Results so far"; results/walkforward_wf3.md (selsharpe identical final weights) -->
 
 ---
 

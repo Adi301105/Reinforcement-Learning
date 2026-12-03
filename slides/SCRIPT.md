@@ -7,7 +7,7 @@ Each slide has:
 - **Explain:** for you only: how to read the slide;
 - **If asked:** short answers for Q&A.
 
-Ryan: slides 1–3, 5, 7, 11, 14. Adrian Ravas: slides 4, 6, 8–10, 12, 13.
+Ryan: slides 1-3, 5, 7, 11, 14. Adrian Ravas: slides 4, 6, 8-10, 12, 13.
 
 | Slide | Who | Time | Running total |
 |---|---|---|---|
@@ -17,11 +17,11 @@ Ryan: slides 1–3, 5, 7, 11, 14. Adrian Ravas: slides 4, 6, 8–10, 12, 13.
 | 4 Why DQN | Adrian | 0:35 | 1:55 |
 | 5 Baselines | Ryan | 0:40 | 2:35 |
 | 6 Best vs final | Adrian | 0:35 | 3:10 |
-| 7 W1–W5 | Ryan | 0:40 | 3:50 |
+| 7 W1-W5 | Ryan | 0:40 | 3:50 |
 | 8 One change at a time | Adrian | 0:35 | 4:25 |
 | 9 Walk-forward | Adrian | 0:45 | 5:10 |
 | 10 Ensembles | Adrian | 0:40 | 5:50 |
-| 11 W8–W11 | Ryan | 0:40 | 6:30 |
+| 11 W8-W11 | Ryan | 0:40 | 6:30 |
 | 12 Confirmation (cf3) | Adrian | 0:40 | 7:10 |
 | 13 Eval | Adrian | 0:40 | 7:50 |
 | 14 Conclusions | Ryan | 0:40 | 8:30 |
@@ -36,10 +36,10 @@ At rehearsal: if you're past **4:00 at slide 8** or **7:15 at slide 13**, start 
 
 ---
 
-## 2. The problem and the environment (Ryan, 0:40)
+## 2. The problem (Ryan, 0:40)
 
 **Say:**
-"Hourly BTC candles from Binance. Every hour the agent picks one of five positions, from short to two-times long. Each change costs a 0.01% fee, and its reward is the hourly log return.
+"The problem: can a reinforcement learning agent trade Bitcoin every hour and make more than two simple strategies, buying and holding, or staying out of the market? Every hour it picks one of five positions, from short to two-times long. Each change costs a 0.01% fee, and its reward is the hourly log return. Success means beating both simple strategies on the eval month.
 Train is ten months, and the market fell 44%. Validation is two months, down 4%. The eval month has never been touched; we run it once, at the end."
 
 **Explain:** positions `[-1, 0, 0.5, 1, 2]`. Observation = 5 normalised features of the last candle + 2 position features. The −44% train market is the key context for everything after.
@@ -87,12 +87,12 @@ Our baseline DQN: best checkpoint plus 22%, final weights only plus 5.4%, barely
 
 ---
 
-## 7. Weaknesses W1–W5 (Ryan, 0:40)
+## 7. Weaknesses W1-W5 (Ryan, 0:40)
 
 **Say:**
 "Five weaknesses. W1 and W4, you just saw. W2: the agent is short most of the time, because it learned in a falling market. W3: it overtrades, hundreds of trades in two months. W5: it memorises. Train Sharpe 7 to 12, validation around 0 to 3. Each weakness became one hypothesis, tested with one change."
 
-**Explain:** the table is the 3-seed numbers (+23.0% / +4.5%), not the 5-seed ones on slides 5–6, so don't read the table's numbers out.
+**Explain:** the table is the 3-seed numbers (+23.0% / +4.5%), not the 5-seed ones on slides 5-6, so don't read the table's numbers out.
 
 **If asked:** *Is the short bias bad?* Partly seed-specific: with 5 seeds, two were mostly long.
 
@@ -127,7 +127,7 @@ One config held up: Dueling with gamma 0.999 and a majority vote, plus 5 to 11% 
 
 ---
 
-## 11. W8–W11 (Ryan, 0:40)
+## 11. W8-W11 (Ryan, 0:40)
 
 **Say:**
 "Showing the agent the last 24 or 72 hours made it worse: more trades, more memorising. Regularising reduced memorisation but didn't improve validation, though dropout cut trades from 600 to 74. W10, our compact feature sets, passed only through the time-of-day features, and no config cleared the bar to become a candidate. W11: none of our three alternative rewards beat the plain log return.
@@ -180,5 +180,5 @@ Limits: our confirmation windows were in earlier training data, we made many com
 | B5 Metrics | excess return and Sharpe definitions |
 | B6 Per-fold table | "show me the folds" |
 | B7 Seed variance | "how noisy is it?" |
-| B8 Hypothesis list (W1–W11, cf3) | "what else did you try?" |
+| B8 Hypothesis list (W1-W11, cf3) | "what else did you try?" |
 | B9 cf3 protocol | "how will you confirm the candidate?" |
