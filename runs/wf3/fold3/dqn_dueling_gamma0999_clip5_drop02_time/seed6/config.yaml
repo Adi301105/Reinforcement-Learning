@@ -1,0 +1,59 @@
+name: dqn_dueling_gamma0999_clip5_drop02_time
+parent: dqn_dueling_gamma0999_clip5_drop02
+change: feature set time
+group: features
+data:
+  train_start: 2025-06-17
+  val_start: 2026-06-17
+  val_end: 2026-08-17
+  feature_set: time
+  normalize: true
+  clip: 5
+  normalizer_path: runs/wf3/fold3/dqn_dueling_gamma0999_clip5_drop02_time/seed6/normalizer.json
+env:
+  positions:
+  - -1
+  - 0
+  - 0.5
+  - 1
+  - 2
+  trading_fees: 0.0001
+  borrow_interest_rate: 3.0e-06
+  reward: log_return
+  windows: null
+  max_episode_duration: max
+agent:
+  algo: dqn
+  n_step: 1
+  hidden:
+  - 128
+  - 128
+  lr: 0.0001
+  gamma: 0.999
+  batch_size: 128
+  buffer_size: 100000
+  learning_starts: 5000
+  train_freq: 4
+  target_update: 2000
+  eps_start: 1.0
+  eps_end: 0.05
+  eps_decay_steps: 50000
+  grad_clip: 10.0
+  double: false
+  dueling: true
+  dropout: 0.2
+train:
+  total_steps: 300000
+  eval_every: 10000
+  device: cpu
+  select_metric: excess_return
+  log_every: 1000
+seeds:
+- 0
+- 1
+- 2
+- 3
+- 4
+fold: 3
+fold_set: wf3
+seed: 6

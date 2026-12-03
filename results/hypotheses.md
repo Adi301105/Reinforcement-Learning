@@ -11,6 +11,29 @@ Baseline: vanilla DQN, `configs/dqn_baseline.yaml` (notebook features, `log_retu
 
 Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026-06-16; 7 of 11 months down; peak-to-trough −52.9%) and **−4.3%** over val.
 
+## Final result (eval period 2026-08-17 → 2026-09-17, run once)
+- **Final agent:** candidate A, Dueling + γ 0.999 (`configs/dqn_dueling_gamma0999.yaml`), 10-seed **vote** ensemble of final weights (seeds 0–9, 300k steps).
+  - Retrained with `src/final.py` on 2025-08-17 → 2026-08-17 (`runs/final/dqn_dueling_gamma0999/`, commit 1327f21).
+  - Evaluated **once** with `src/run_eval.py` and the notebook's unmodified `evaluate_agent` (10 episodes). Outputs: `eval/evaluation_results.csv`, `eval/eval_log.json` (status complete, clean tree at 1327f21).
+- **The agent is UNCONFIRMED.**
+  - Both pre-declared candidates failed the final confirmation on cf3 (see the protocol below): A had a mean excess of −2.5% against always-flat's +16.1%, positive in 1 of 3 folds; B had −19.7%, positive in 0 of 3.
+  - A is submitted only because the protocol fixed it in advance as the fallback (case 4).
+  - Nothing was tuned or re-selected after cf3 or after the eval run.
+- **Eval result:**
+
+  | | Portfolio return | Excess vs buy & hold (mean of 10 episodes) |
+  |---|---|---|
+  | **Final agent (A, vote)** | **+8.1%** (+7.3 to +9.0%) | **−13.0%** (−13.8 to −12.2%) |
+  | Buy & hold | +21.1% | −0.01% (entry fee) |
+  | Always flat | −0.01% | −21.1% |
+
+  - **Market:** BTC rose **+21.1%** over the eval month. The agent made money but lagged buy & hold by 13 points, and beat always-flat by 8 points.
+  - **Behaviour:**
+    - The agent was short (−1) 56% of the time and 2× long 40% of the time, and made about 313 trades per episode (743 steps), with a 20.3% max drawdown.
+    - Episodes differ only in the library's random initial position, so the 10 results are nearly identical.
+  - **Consistent with everything above:** a policy that swings between full short and 2× long, learned on a falling year (W2, W5), gives up most of a rising month's gain.
+- **Settings:** the env used the notebook's settings: positions [−1, 0, 0.5, 1, 2], trading fees 0.01% and borrow rate 0.0003% per hour. It was normalised with the final training `normalizer.json`.
+
 ## Weaknesses
 
 ### W1. Noisy best-of-30 selection
@@ -272,6 +295,79 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
     - **Clip vs `dqn_dueling_gamma0999`:** expected to be close to neutral. If it is *worse*, the feature-set comparisons still stand (they are made against a clipped parent), but clipping is not carried forward.
     - **`_clip5_drop02` vs `_clip5`:** repeats W9's dropout comparison with the clip on.
   - **Multiple comparisons:** these are 8 comparisons on a fold set used many times. A supported feature set is not confirmed by this. To be *named* a confirmation candidate (written into the protocol before the cf3 run), its config's vote ensembles must also beat always-flat's fold mean (+2.5%) in at least 3 of the 4 seed sets.
+  - **Candidacy bar, as decided after pre-registration but before the results:** read strictly. A config is named a candidate only if its feature set is supported, its *own* comparison is *better*, and its vote ensembles clear the bar.
+- **Result (wf3, seeds 0–14, run at 2e04e0f; `results/w10_features.md`, `results/ensembles_wf3_w10.md`):** W10 is **supported by the pre-declared rule, via `time` only**, but **no config becomes a confirmation candidate**.
+
+  | Child vs parent | Kind | 1. Pairs won (lost); mean excess | 2. Vote sets higher (lower) | Gap (parent) | Trades (parent) | Verdict |
+  |---|---|---|---|---|---|---|
+  | clip5 vs gamma0999 | control | 21/45 (24); −2.7% vs −1.9% | 2/4 (2) | 7.86 (6.69) | 709 (603) | inconclusive |
+  | clip5_rv vs clip5 | returns_vol | 16/45 (29); −8.9% vs −2.7% | 0/4 (4) | 12.17 (7.86) | — | **worse** |
+  | clip5_tech vs clip5 | technical | 18/45 (27); −11.8% vs −2.7% | 0/4 (4) | 12.62 (7.86) | — | **worse** |
+  | clip5_time vs clip5 | time | 23/45 (22); −1.3% vs −2.7% | 1/4 (3) | 17.69 (7.86) | — | inconclusive |
+  | clip5_drop02 vs clip5 | control | 27/45 (18); +0.9% vs −2.7% | 1/4 (3) | 1.56 (7.86) | 86 (709) | inconclusive |
+  | clip5_drop02_rv vs clip5_drop02 | returns_vol | 23/45 (22); +2.0% vs +0.9% | 2/4 (2) | 5.81 (1.56) | 124 (86) | inconclusive |
+  | clip5_drop02_tech vs clip5_drop02 | technical | **29/45 (16); +7.6% vs +0.9%** | **3/4 (1)** | 3.99 (1.56) | 103 (86) | **better** |
+  | clip5_drop02_time vs clip5_drop02 | time | 23/45 (22); +2.8% vs +0.9% | 3/4 (1) | 7.22 (1.56) | 175 (86) | **better** |
+
+  - **Per feature set:**
+    - `returns_vol`: not supported (worse without dropout).
+    - `technical`: **not supported**. It is *better* with dropout but *worse* without, and the rule excludes any set that is worse in either comparison.
+    - `time`: **supported** (better with dropout, inconclusive without).
+  - **Candidacy bar** (vote fold-mean > always-flat's +2.5% in ≥ 3 of 4 sets):
+    - clip5_drop02_time: **2/4** (+2.0 / +22.6 / −4.1 / +7.9%), so not met. **No candidate.**
+    - clip5_drop02_tech: **3/4** (+16.0 / +0.5 / +10.7 / +8.7%), so met, but its feature set is not supported, so by the strict rule it is not a candidate either.
+  - **Without dropout, more features mean more memorisation (W8 again):** returns_vol and technical raise the train − val gap from 7.9 to 12.2 / 12.6 and lose clearly; time raises it to 17.7.
+  - **With dropout, features can help:** under dropout 0.2 the gap stays at 4–7 and every feature set is at least level with its parent.
+    - **clip5_drop02_tech is the strongest config in the project so far on wf3:** single-seed mean +7.6% (per fold −2.1 / +13.1 / +11.8%, above always-flat in all 3 folds: −9.1 / +12.4 / +4.3%), 103 trades, and vote ensembles at +16.0 / +0.5 / +10.7 / +8.7%.
+    - It is still a result selected among 8 comparisons on a heavily reused fold set.
+  - **Controls:**
+    - **Clip 5 is close to neutral** (inconclusive; it clips about 0.3% of train values).
+    - **Dropout under clip repeats W9:** a better single-seed mean, 8× fewer trades and a much smaller gap, but not better vote ensembles (1/4).
+  - **Leading candidate unchanged** under the pre-declared rules: Dueling + γ 0.999, vote ensemble. Whether to add clip5_drop02_tech as a candidate, despite the per-set rule, is an explicit decision to record here before the cf3 run if taken.
+
+### W11. The training reward, not the inputs, drives the short bias and overtrading
+- **Evidence:**
+  - **Short bias (W2):** with the plain log return the agent is paid for following the training period's drift. Wf3 policies spend about 40–57% of val hours short (parent Dueling + γ 0.999, final weights).
+  - **Overtrading (W3):** the parent makes about 600 trades per 2-month val window (W9/W10 reports), and every trade costs fees.
+  - **Drawdowns:** the reward ignores the risk path, so large equity swings cost nothing beyond their log return.
+  - **What W9/W10 showed:** dropout cuts trading 8× and helps single seeds. So the *training signal*, not only capacity or inputs, shapes the policy.
+- **Hypothesis:** a reward that removes the market drift (excess log return), charges for each position change (trade penalty), or penalises new drawdown improves final-weight val excess over the plain log return.
+- **Planned experiment (wf3 folds; seeds 0–14; final weights; val only):**
+  - **Parent:** Dueling + γ 0.999 (`dqn_dueling_gamma0999`, reward `log_return`). The W10 result named no candidate, so the parent is unchanged.
+  - **Children, one change each (`env.reward`):**
+
+    | Config | Reward (Ryan's `REWARDS`, `src/envs.py`) |
+    |---|---|
+    | `dqn_dueling_gamma0999_rexcess` | `excess_log_return`: log(pv_t / pv_t−1) − log(close_t / close_t−1) |
+    | `dqn_dueling_gamma0999_rtrade` | `log_return_trade_penalty`: log return − 5e-4 per position change |
+    | `dqn_dueling_gamma0999_rdd` | `log_return_drawdown_penalty`: log return − 1.0 × each increase of the drawdown |
+
+  - **The constants are Ryan's, fixed in `src/envs.py` before these runs** (TRADE_PENALTY 5e-4, DRAWDOWN_PENALTY 1.0). They are not tuned here. Another value would be a new reward and a new, separately declared change.
+  - **Metrics are unaffected by the reward:** everything is judged on portfolio-based val metrics (`src/metrics.py`), so rewards with different scales are compared fairly.
+  - **Report:** the W10 format. Single seeds (45 pairs), vote ensembles s0-4 / s5-9 / s10-14 / s5-14 (mean-Q secondary), per-fold results with always-flat, the train − val Sharpe gap and trades.
+    - Also reported, not criteria: the share of val hours short (W2, aimed at the excess reward), trades (W3, aimed at the trade penalty) and max drawdown (aimed at the drawdown penalty).
+- **How it's judged** (fixed before the results), each child against the parent on the same folds and seeds, final weights, val:
+  1. **Single seeds:** final val excess beats the parent in at least 23 of the 45 pairs, and the mean over folds × seeds is higher.
+  2. **Vote ensembles:** the fold-mean excess is higher than the parent's same ensemble in at least 3 of the 4 seed sets.
+  - **Verdict per child:** **better** if 1 and 2 hold; **worse** if the parent satisfies 1 and 2 against the child; **inconclusive** otherwise. Ties count for neither side.
+  - **Per reward:** **supported** if *better*.
+  - **W11 overall** is supported if at least one reward is supported.
+  - **Candidacy bar (the same as W10, strict):** a child is named a confirmation candidate only if it is *better* and its vote ensembles beat always-flat's fold mean (+2.5%) in at least 3 of the 4 seed sets.
+  - **Multiple comparisons:** 3 comparisons on a reused fold set. A candidate is still only a candidate, and is confirmed or not by the cf3 protocol.
+- **Result (wf3, seeds 0–14, run at b50cedd; `results/w11_rewards.md`, `results/ensembles_wf3_w11.md`): W11 is not supported.** All three rewards are *inconclusive* against the plain log return, and none is a candidate.
+
+  | Reward | 1. Pairs won (lost); mean excess (parent −1.9%) | 2. Vote sets higher (lower) | Vote s0-4 / s5-9 / s10-14 / s5-14 (parent +5.0 / +11.1 / +9.2 / +6.0%) | Short share (46.2%) | Trades (603) | Max DD (22.3%) | Verdict |
+  |---|---|---|---|---|---|---|---|
+  | excess log return | 23/45 (22); −5.6% | 0/4 (4) | −7.2 / +5.3 / −4.8 / −2.8% | 40.3% | 757 | 23.6% | inconclusive |
+  | trade penalty 5e-4 | 20/45 (25); −5.3% | 2/4 (2) | +14.2 / +0.2 / −8.9 / +13.3% | 38.5% | 544 | 23.6% | inconclusive |
+  | drawdown penalty 1.0 | 21/45 (24); −1.5% | 0/4 (4) | +1.2 / +2.9 / −6.6 / −0.0% | **26.2%** | 673 | **18.0%** | inconclusive |
+
+  - **None of the rewards changes the outcome.** All three move the behaviour they aim at only a little, or in the wrong direction:
+    - **Excess reward:** cuts the short share only a little (46 → 40%), *raises* trading (603 → 757), and loses all 4 vote sets.
+    - **Trade penalty:** at 5 × the fee, reduces trades by only 10% (603 → 544). It is far weaker than dropout's 8× (W9/W10).
+    - **Drawdown penalty:** has the clearest behavioural effect. The short share drops from 46% to 26%, max drawdown falls from 22.3% to 18.0%, and the seed spread is smaller (± 10–12 vs ± 13–23 per fold). But its excess return is not higher, and its vote ensembles lose 4/4.
+  - **Train − val gap:** unchanged or slightly higher (7.1 / 7.1 / 8.2 vs 6.7). The reward does not address memorisation.
+  - **Leading candidates unchanged.** The constants were Ryan's fixed values and were not tuned. A larger trade penalty would be a new, separately declared change.
 
 ## Final-confirmation protocol (fixed before looking; do not change after evaluation)
 - **Purpose:** wf3 has been used for many comparisons, so it is no longer a clean estimate. The candidates selected on wf3 get **one** confirmation on windows that no model selection has used.
@@ -291,7 +387,47 @@ Market context: BTC fell **−44.0%** over the train period (2025-08-17 → 2026
 - **Candidates:** to be decided before the confirmation run.
   - **Current leading candidate (recorded after W7, at 372537a; not final):** Dueling + γ 0.999 (`configs/dqn_dueling_gamma0999.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
     - **Evidence on wf3:** vote ensembles get +5.0 / +11.1 / +9.2 / +6.0% fold-mean excess (s0-4 / s5-9 / s10-14 / s5-14), against always-flat +2.5%.
-    - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, and W9 (regularisation) was not supported, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
+    - **Still open:** the number of seeds (5 or 10) and which seeds. Ryan's features and rewards may replace this candidate. W8 (observation windows) was rejected, W9 (regularisation) was not supported, W10 (feature sets) named no candidate, and W11 (rewards) was not supported, so the candidate is unchanged. The final list (≤ 3) is fixed before the confirmation run.
+  - **Explicitly declared extra candidate (recorded after W10, before any W11 run; not final):** Dueling + γ 0.999 + clip 5 + dropout 0.2 + `technical` features (`configs/dqn_dueling_gamma0999_clip5_drop02_tech.yaml`), **vote ensemble of the final weights**, 300k steps, each fold training on the 1 year before its val window.
+    - **Why it is declared:** it has the best single-seed and vote results on wf3 so far.
+      - Single seeds: +7.6% mean final excess, above always-flat in all 3 folds (−2.1 / +13.1 / +11.8% vs −9.1 / +12.4 / +4.3%).
+      - Vote ensembles: +16.0 / +0.5 / +10.7 / +8.7% (s0-4 / s5-9 / s10-14 / s5-14), clearing the candidacy bar in 3 of 4 sets.
+      - About 100 trades per val window, against about 600 for the leading candidate.
+    - **Why it is an exception, stated openly:**
+      - The pre-declared W10 rule excludes it, because `technical` without dropout was *worse* than its parent.
+      - It was selected as the best of 8 comparisons on a fold set that has been reused many times, so its wf3 numbers are optimistic.
+      - It is declared by an explicit decision, not by the W10 rule.
+    - **Still open, as for the leading candidate:** the number of seeds and which seeds, fixed with the final list.
+  - **FINAL LIST (fixed after W11, before any cf3 data is downloaded or any cf3 run):**
+
+    | | Config | Variant |
+    |---|---|---|
+    | **A** (leading) | `configs/dqn_dueling_gamma0999.yaml` | **10-seed vote ensemble of the final weights, seeds 0–9**, 300k steps |
+    | **B** (declared extra) | `configs/dqn_dueling_gamma0999_clip5_drop02_tech.yaml` | **10-seed vote ensemble of the final weights, seeds 0–9**, 300k steps |
+
+    - Each cf3 fold trains on the 1 year before its val window (`data.train_years` 1), exactly as on wf3. The fold set is `configs/folds/cf3.yaml` (the table above).
+    - The third slot is deliberately left empty: every extra candidate raises the chance that one passes by luck.
+    - 10 seeds, because in W7 5-seed ensembles swung by up to about 26 points between seed sets. Seeds 0–9 are fixed here, so no seed set is chosen after the results.
+  - **Final-agent decision rule (fixed with the list, applied mechanically):**
+    1. **Pass:** a candidate passes only if Rule 1 and Rule 2 below both hold for its vote ensemble.
+    2. **Exactly one passes:** it becomes the final agent.
+    3. **Both pass:** the one with the higher mean excess over c1–c3. If the two are within 1 percentage point, **A** (the simpler config with the longer track record).
+    4. **Neither passes (fallback):** **A** is submitted anyway as an *unconfirmed* agent, and this is stated plainly in the presentation.
+    5. **Final training:** the final agent is retrained with `src/final.py` on 2025-08-17 → 2026-08-17 with the same config, seeds 0–9, vote, 300k steps. Then there is exactly one `src/run_eval.py` run.
+    6. **After the cf3 results:** nothing is tuned, added or re-selected.
+  - **CONFIRMATION RESULT (cf3, run at 928ef37; `results/cf3_confirmation.md`): both candidates FAIL, so case 4 applies. The final agent is A (Dueling + γ 0.999, 10-seed vote, seeds 0–9), submitted as UNCONFIRMED.**
+
+    | | c1 | c2 | c3 | Mean | Rule 1 (> always-flat +16.1%) | Rule 2 (> 0 in ≥ 2/3) |
+    |---|---|---|---|---|---|---|
+    | Market (buy & hold) | −7.7% | −19.2% | −21.3% | −16.1% | | |
+    | Always-flat excess | +7.7% | +19.2% | +21.3% | +16.1% | | |
+    | **A** vote excess | −38.4% | +41.5% | −10.7% | −2.5% | fails | fails (1/3) |
+    | **B** vote excess | −24.1% | −14.6% | −20.4% | −19.7% | fails | fails (0/3) |
+
+    - **cf3 was a falling market:** BTC fell in all three windows (−16% on average), so staying flat beat buy & hold by 16 points. Neither agent came close.
+    - **A** is very unstable from fold to fold (+41.5% in c2, −38.4% in c1, with 1,094 trades and a 52% drawdown). Its single seeds average +2.3%.
+    - **B**, the best config on wf3, is negative in every fold (single seeds −7.7% on average), even though it trades little (221 trades per fold). Its wf3 advantage did not carry over. This fits the warning recorded when it was declared: it was the best of 8 comparisons on reused folds.
+    - Nothing is tuned or re-selected after these results (rule 6).
   - At most **3**, each fully specified in advance: the config file, seeds, ensemble type (e.g. 10-seed mean-Q of final weights) and training steps. They are written into this file with a commit hash *before* the run.
   - Nothing is tuned after the cf3 results are seen.
 - **Decision rule, for each candidate on its pre-declared variant (final weights or ensemble):**

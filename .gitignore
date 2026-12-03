@@ -3,6 +3,8 @@
 # Run outputs under runs/ are tracked (analysis, experiment log), except model weights and the
 # sweep's temporary per-job logs (moved into the run dir as sweep.log when the job ends)
 /runs/**/model*.pt
+# ...except the final agent's checkpoints (frozen, evaluated once; results/hypotheses.md "Final result")
+!/runs/final/**/model_final.pt
 /runs/**/.seed*.sweep.log
 # Walk-forward runs (runs/<fold_set>/fold<k>/...): val_history.pkl is not committed from W8 on (size;
 # summaries / train logs / ensemble metrics are). Files committed before this rule stay tracked.

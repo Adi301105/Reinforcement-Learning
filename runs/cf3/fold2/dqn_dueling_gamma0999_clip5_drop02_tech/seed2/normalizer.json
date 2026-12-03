@@ -1,0 +1,24 @@
+{
+  "mean": {
+    "feature_close": 6.546482552166796e-05,
+    "feature_open": 0.9999581450905475,
+    "feature_high": 1.0031394937208646,
+    "feature_low": 0.9967430036243125,
+    "feature_volume": 0.16578032959446598,
+    "feature_rsi_14": 0.022321994727809567,
+    "feature_macd_hist": -7.192356625246004e-06,
+    "feature_close_sma_24": 0.0006691783207576505,
+    "feature_close_sma_168": 0.005451910474494225
+  },
+  "std": {
+    "feature_close": 0.004859044597255633,
+    "feature_open": 0.004862387332554454,
+    "feature_high": 0.0036420931636347827,
+    "feature_low": 0.0038115437562173246,
+    "feature_volume": 0.15218711398303292,
+    "feature_rsi_14": 0.2345428529234357,
+    "feature_macd_hist": 0.0016181485955572674,
+    "feature_close_sma_24": 0.01286136668974722,
+    "feature_close_sma_168": 0.0329269865197373
+  }
+}

@@ -1,0 +1,11 @@
+name: dqn_dueling_gamma0999_clip5
+parent: dqn_dueling_gamma0999   # the config this experiment differs from by exactly ONE change
+change: "clip z-scored features to +-5"  # W10 (control): clip every normalised feature to [-5, 5], train / val / eval alike
+group: data  # baseline | algo | hparam | arch | features | data | reward | training
+data:  {train_start: 2025-08-17, val_start: 2026-06-17, val_end: 2026-08-17, feature_set: default, normalize: true,
+        clip: 5}
+env:   {positions: [-1, 0, 0.5, 1, 2], trading_fees: 0.0001, borrow_interest_rate: 0.000003,
+        reward: log_return, windows: null, max_episode_duration: max}
+agent: {algo: dqn, double: false, dueling: true, n_step: 1, hidden: [128, 128], lr: 1.0e-4, gamma: 0.999}
+train: {total_steps: 300000, eval_every: 10000, device: cpu, select_metric: excess_return}
+seeds: [0, 1, 2, 3, 4]

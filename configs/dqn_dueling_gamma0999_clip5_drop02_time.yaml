@@ -1,0 +1,12 @@
+name: dqn_dueling_gamma0999_clip5_drop02_time
+parent: dqn_dueling_gamma0999_clip5_drop02   # the config this experiment differs from by exactly ONE change
+change: "feature set time"  # W10: default + one compact group (9 features), with dropout 0.2
+group: features  # baseline | algo | hparam | arch | features | reward | training
+data:  {train_start: 2025-08-17, val_start: 2026-06-17, val_end: 2026-08-17, feature_set: time, normalize: true,
+        clip: 5}
+env:   {positions: [-1, 0, 0.5, 1, 2], trading_fees: 0.0001, borrow_interest_rate: 0.000003,
+        reward: log_return, windows: null, max_episode_duration: max}
+agent: {algo: dqn, double: false, dueling: true, n_step: 1, hidden: [128, 128], lr: 1.0e-4, gamma: 0.999,
+        dropout: 0.2}
+train: {total_steps: 300000, eval_every: 10000, device: cpu, select_metric: excess_return}
+seeds: [0, 1, 2, 3, 4]
