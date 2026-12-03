@@ -163,60 +163,71 @@ source: results/hypotheses.md W7; results/ensembles_wf3.md; reports/figures/03_e
 
 ---
 
-# W8–W10: more inputs, less capacity
+# W8–W11: inputs, capacity, features, rewards
 
 | | Change | Verdict |
 |---|---|---|
 | W8 | Last 24 / 72 h as input | **Rejected:** 0/4 vote sets better, more trades, more memorisation |
 | W9 | Smaller net / dropout / fewer steps | **Not supported:** less memorisation, no val gain (dropout: 74 trades vs 603) |
-| W10 | Compact features + clip ±5 | **Pending** |
+| W10 | Compact features + clip ±5 | **Supported via `time` only;** no candidate. Dropout + `technical` best on wf3 |
+| W11 | Excess / trade-penalty / drawdown rewards | **Not supported:** all 3 inconclusive |
 
 Note: `feature_close` and `feature_open` have ρ = −1 → the agent sees 4 inputs, not 5.
 
 <!--
-[0:40] Ryan. Raw history windows made the agent memorise more and trade more. Regularisation cut the train–val gap from 6.7 to as low as 1.1 but did not improve val; dropout's lower turnover is the useful by-product. W10, Ryan's compact feature sets, is still running. Also, two of the five default features are the same information.
-source: results/hypotheses.md W8, W9, W10; results/w8_common_span.md; results/w9_regularisation.md; issue #2 comment 2026-12-02 (ρ = −1.0000)
+[0:40] Ryan. Raw history windows made the agent memorise more and trade more. Regularisation cut the train–val gap from 6.7 to as low as 1.1 but did not improve val; dropout's lower turnover is the useful by-product. W10: compact feature sets passed the rule only through the time features, and no config cleared the candidacy bar; dropout plus technical features had the best wf3 results, so it was declared as an extra candidate. W11: none of the three alternative rewards beat the plain log return. Also, two of the five default features carry the same information.
+source: results/hypotheses.md W8–W11; results/w10_features.md; results/w11_rewards.md; results/w8_common_span.md; results/w9_regularisation.md; issue #2 comment 2026-12-02 (ρ = −1.0000)
 -->
 
 ---
 
-# Final agent vs baseline vs non-RL (wf3, val)
+# Confirmation on cf3: both candidates fail
 
-<img src="/figures/03_final_summary.png" class="w-full" />
+Three untouched val windows (2025-08 → 2026-02), 10-seed vote ensembles, rule fixed in advance
 
-- Leading candidate: **Dueling + γ 0.999, vote ensemble**: +7.8% (mean of 4 seed sets) vs always flat +2.5%
-- Baseline DQN vote ensembles: −15.3% · confirmation on cf3: **pending**
+| | c1 | c2 | c3 | Mean | Pass? |
+|---|---|---|---|---|---|
+| Always flat | +7.7% | +19.2% | +21.3% | **+16.1%** | |
+| **A:** Dueling + γ 0.999 | −38.4% | +41.5% | −10.7% | −2.5% | **fail** (1/3 positive) |
+| **B:** + dropout + `technical` | −24.1% | −14.6% | −20.4% | −19.7% | **fail** (0/3) |
+
+Final agent = **A, unconfirmed** (the pre-declared fallback). Nothing re-tuned after cf3.
 
 <!--
-[0:40] Adrian. On wf3, the candidate's vote ensembles average +7.8% excess against +2.5% for always flat; the baseline's ensembles average −15.3%. This is still selected on wf3, so it gets one confirmation on three untouched windows, cf3, with a pre-declared rule. That run has not happened yet.
-source: reports/figures/03_final_summary.png (middle panel: +7.8%, −15.3%); results/hypotheses.md (final-confirmation protocol; leading candidate)
+[0:40] Adrian. On wf3 our candidate's vote ensembles averaged +7.8% against +2.5% for always flat, but it was selected on those folds. So we fixed a pass rule, then ran it once on three windows never used for selection. Both candidates failed: the market fell 16% on average there, so always flat was a very high bar, and A was positive in only one fold. By the protocol, A became the final agent, flagged as unconfirmed.
+source: results/cf3_confirmation.md; results/hypotheses.md "Final result" and protocol; reports/figures/03_final_summary.png (wf3 +7.8%)
 -->
 
 ---
 
-# Eval: 2026-08-17 → 2026-09-17
+# Eval: 2026-08-17 → 2026-09-17 (run once)
 
-<div class="text-6xl text-center mt-20 opacity-60">Eval: pending</div>
+<img src="/figures/03_final_summary.png" class="h-52 mx-auto" />
 
-<div class="text-center mt-8">Run once, final agent + buy & hold + always flat + random + MA crossover</div>
+| | Portfolio | Excess vs buy & hold |
+|---|---|---|
+| **Final agent** (A, 10-seed vote) | **+8.1%** | **−13.0%** |
+| Buy & hold | +21.1% | 0.0% |
+| Always flat | 0.0% | −21.1% |
 
 <!--
-[0:20] Adrian. The eval month is run exactly once, at the end, with the unmodified evaluate_agent. Status: pending; eval/eval_log.json does not exist yet.
-source: results/hypotheses.md (eval period untouched); eval/ (absent)
+[0:40] Adrian. BTC rose 21% in the eval month. The agent made 8.1% and beat staying flat by 8 points, but it lagged buy & hold by 13. It was short 56% of the time and 2x long 40%, about 313 trades: a policy learned in a falling year gave up most of a rising month. The right-hand panel is the eval; the other two are val.
+source: results/hypotheses.md "Final result"; eval/eval_log.json (status complete); eval/evaluation_results.csv; reports/figures/03_final_summary.png
 -->
 
 ---
 
 # Conclusions and limitations
 
-- **The bar is always flat, not zero.** Final weights rarely clear it; the best checkpoint overstates skill.
+- **No robust edge.** Final agent failed cf3, and on eval made +8.1% but lagged buy & hold by 13 pts.
+- **The bar depends on the regime:** always flat in falling markets, buy & hold in rising ones; the best checkpoint overstates skill.
 - **Seed variance dominates:** ±14–19 pp between seeds; ensembles help only when seeds are near zero.
 - **Less memorisation ≠ more signal** with these features.
 - **Limitations:** cf3 is held out from selection, not unseen; many comparisons on wf3; one asset; a one-month eval.
 
 <!--
-[0:40] Ryan. Three lessons: compare against doing nothing, never trust one window or one seed, and regularising alone doesn't create an edge. Limits: cf3 months were in earlier training data, we compared many configs on wf3, it's one asset and the eval is one month. Thank you.
-source: results/hypotheses.md W6 (±14–19 points), W7 conclusion, W9 interpretation, final-confirmation protocol caveat
+[0:40] Ryan. Bottom line: we did not find a robust edge. The agent failed its confirmation and, in a rising eval month, it made money but trailed buy & hold. Lessons: compare against doing nothing and against holding, never trust one window or one seed, and regularising alone doesn't create an edge. Limits: cf3 months were in earlier training data, we compared many configs on wf3, it's one asset and the eval is one month. Thank you.
+source: results/hypotheses.md "Final result", W6 (±14–19 points), W7 conclusion, W9 interpretation, final-confirmation protocol caveat
 -->
 
 ---
@@ -229,7 +240,7 @@ class: text-center
 Backup slides follow
 
 <!--
-[0:00] End. Main-slide times sum to 8:10; ~1:50 buffer for handover and pauses (10:00 total).
+[0:00] End. Main-slide times sum to 8:30; ~1:30 buffer for handover and pauses (10:00 total).
 -->
 
 ---
@@ -278,11 +289,11 @@ layout: section
 | Reward | Idea | Status |
 |---|---|---|
 | `log_return` | env default | used everywhere |
-| `excess_log_return` | return vs market (W2) | implemented, not run |
-| `log_return_trade_penalty` | penalty per position change (W3) | implemented, not run |
-| `log_return_drawdown_penalty` | drawdown penalty | implemented, no hypothesis |
+| `excess_log_return` | return vs market (W2) | W11: inconclusive |
+| `log_return_trade_penalty` | penalty per position change (W3) | W11: inconclusive |
+| `log_return_drawdown_penalty` | drawdown penalty | W11: inconclusive |
 
-<!-- source: issue #2 comments 2026-12-02 16:42 and 19:05 -->
+<!-- source: results/w11_rewards.md -->
 
 ---
 
@@ -325,17 +336,19 @@ layout: section
 | | Verdict |
 |---|---|
 | W1 select on Sharpe | final weights unchanged |
-| W2 short bias | partly explained by train drift; reward not run |
-| W3 overtrading | reward not run; lr 1e-3 / dropout trade less |
+| W2 short bias | partly explained by train drift; excess reward inconclusive (W11) |
+| W3 overtrading | trade-penalty reward inconclusive (W11); lr 1e-3 / dropout trade less |
 | W4 Double DQN | not supported (0/5 seeds) |
 | W5 memorisation | gap shrinks, val doesn't improve |
 | W6 walk-forward | confirmed |
 | W7 seed ensembles | partly (Dueling + γ 0.999, vote) |
 | W8 observation windows | rejected |
 | W9 regularisation | not supported |
-| W10 compact features + clip | pending |
+| W10 compact features + clip | supported via `time`; no candidate |
+| W11 rewards | not supported |
+| cf3 confirmation | A and B fail; A submitted unconfirmed |
 
-<!-- source: results/hypotheses.md W1–W10 and "Results so far"; results/walkforward_wf3.md (selsharpe identical final weights) -->
+<!-- source: results/hypotheses.md W1–W11, "Final result", results/cf3_confirmation.md and "Results so far"; results/walkforward_wf3.md (selsharpe identical final weights) -->
 
 ---
 

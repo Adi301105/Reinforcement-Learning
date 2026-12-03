@@ -1,6 +1,6 @@
 # Talk script: DQN trading agent on BTC/USDT 1h
 
-**The whole presentation is 10:00.** The spoken part is planned at **8:10**, which leaves **1:50** for the Ryan ↔ Adrian handovers, pointing at figures and slipping. If you run long, cut the lines marked *(cut if late)*.
+**The whole presentation is 10:00.** The spoken part is planned at **8:30**, which leaves **1:30** for the Ryan ↔ Adrian handovers, pointing at figures and slipping. If you run long, cut the lines marked *(cut if late)*.
 
 Each slide has:
 - **Say:** the script to speak;
@@ -21,12 +21,12 @@ Ryan: slides 1–3, 5, 7, 11, 14. Adrian Ravas: slides 4, 6, 8–10, 12, 13.
 | 8 One change at a time | Adrian | 0:35 | 4:25 |
 | 9 Walk-forward | Adrian | 0:45 | 5:10 |
 | 10 Ensembles | Adrian | 0:40 | 5:50 |
-| 11 W8–W10 | Ryan | 0:40 | 6:30 |
-| 12 Final comparison | Adrian | 0:40 | 7:10 |
-| 13 Eval | Adrian | 0:20 | 7:30 |
-| 14 Conclusions | Ryan | 0:40 | 8:10 |
+| 11 W8–W11 | Ryan | 0:40 | 6:30 |
+| 12 Confirmation (cf3) | Adrian | 0:40 | 7:10 |
+| 13 Eval | Adrian | 0:40 | 7:50 |
+| 14 Conclusions | Ryan | 0:40 | 8:30 |
 
-At rehearsal: if you're past **4:00 at slide 8** or **7:00 at slide 13**, start cutting.
+At rehearsal: if you're past **4:00 at slide 8** or **7:15 at slide 13**, start cutting.
 
 ---
 
@@ -127,37 +127,44 @@ One config held up: Dueling with gamma 0.999 and a majority vote, plus 5 to 11% 
 
 ---
 
-## 11. W8–W10 (Ryan, 0:40)
+## 11. W8–W11 (Ryan, 0:40)
 
 **Say:**
-"Showing the agent the last 24 or 72 hours made it worse: more trades, more memorising. Regularising reduced memorisation but didn't improve validation, though dropout cut trades from 600 to 74. W10, new compact features, is still running.
+"Showing the agent the last 24 or 72 hours made it worse: more trades, more memorising. Regularising reduced memorisation but didn't improve validation, though dropout cut trades from 600 to 74. W10, our compact feature sets, passed only through the time-of-day features, and no config cleared the bar to become a candidate. W11: none of our three alternative rewards beat the plain log return.
 *(cut if late)* And two of our five features are perfectly anti-correlated, so the agent really sees four."
 
-**Explain:** less memorisation alone doesn't create an edge. ρ = −1 because each candle opens at the previous close.
+**Explain:** less memorisation alone doesn't create an edge. Dropout + `technical` features was *better* than its parent and had the best wf3 results, so Adrian declared it as an extra candidate (B) before cf3. ρ = −1 because each candle opens at the previous close.
+
+**If asked:** *Why wasn't `technical` "supported"?* It was better with dropout but worse without; the pre-declared rule excludes a set that is worse in either comparison.
 
 ---
 
-## 12. Final comparison (Adrian, 0:40)
+## 12. Confirmation on cf3 (Adrian, 0:40)
 
 **Say:**
-"Middle panel, walk-forward: the baseline's vote ensembles average minus 15%, our candidate plus 7.8%, always flat plus 2.5%. But we chose the candidate on these folds, so it gets one clean confirmation on three unused windows, with a pass rule written in advance. That's pending."
+"On walk-forward, our candidate's vote ensembles averaged plus 7.8%, against 2.5% for always flat. But we chose it on those folds. So we wrote a pass rule down first, then ran it once on three windows never used for selection. Both candidates failed. The market fell 16% on average there, so doing nothing was a very high bar, and candidate A was positive in only one of three windows. By the protocol, A became the final agent, flagged as unconfirmed."
 
-**Explain:** pass rule = mean excess > always flat AND positive in ≥ 2 of 3 folds (backup B9).
+**Explain:** pass = mean excess > always flat (+16.1%) AND excess > 0 in ≥ 2 of 3 folds. A: −2.5%, 1/3. B: −19.7%, 0/3. "Case 4" of the protocol: neither passes → submit A as unconfirmed. Nothing was tuned afterwards.
+
+**If asked:** *Why submit a failed agent?* The fallback was fixed before the run, so choosing anything else afterwards would be selection on cf3.
 
 ---
 
-## 13. Eval (Adrian, 0:20)
+## 13. Eval (Adrian, 0:40)
 
-**Say:** "The eval month runs exactly once, final agent and every baseline. It's pending; we haven't touched it."
+**Say:**
+"Then the eval month, run once. Bitcoin rose 21%. Our agent made 8.1%: it beat staying flat by 8 points, but it lagged buy and hold by 13. It was short 56% of the time and two-times long 40%, about 300 trades. A policy learned in a falling year gave up most of a rising month."
 
-**Explain:** once `eval/eval_log.json` says `complete`, put the real number here, whatever it is.
+**Explain:** right-hand panel of the figure = eval excess vs market, mean ± std over 10 episodes (they differ only in the random initial position, so the spread is tiny). Left and middle panels are val. Max drawdown 20.3%.
+
+**If asked:** *Random and MA crossover on eval?* Not in the eval outputs; only buy & hold and always flat were run with the agent.
 
 ---
 
 ## 14. Conclusions (Ryan, 0:40)
 
 **Say:**
-"Three lessons. The bar is always flat, not zero, and the best checkpoint overstates skill. Seed variance dominates, so one window or one seed can't rank anything. And less memorisation doesn't create signal on its own.
+"Bottom line: we did not find a robust edge. The agent failed its confirmation, and in a rising eval month it made money but trailed buy and hold. Three lessons. The right benchmark depends on the regime: doing nothing in a falling market, holding in a rising one. Seed variance dominates, so one window or one seed can't rank anything. And less memorisation doesn't create signal on its own.
 Limits: our confirmation windows were in earlier training data, we made many comparisons on the same folds, it's one asset, and one eval month. Thank you."
 
 ---
@@ -173,5 +180,5 @@ Limits: our confirmation windows were in earlier training data, we made many com
 | B5 Metrics | excess return and Sharpe definitions |
 | B6 Per-fold table | "show me the folds" |
 | B7 Seed variance | "how noisy is it?" |
-| B8 Hypothesis list | "what else did you try?" |
+| B8 Hypothesis list (W1–W11, cf3) | "what else did you try?" |
 | B9 cf3 protocol | "how will you confirm the candidate?" |

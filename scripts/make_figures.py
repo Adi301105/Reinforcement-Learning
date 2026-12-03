@@ -37,7 +37,7 @@ EVAL_LOG = "eval_log.json"
 DEFAULT_OUT = Path("reports/figures")
 
 BASELINE = "dqn_baseline"
-# hypotheses.md, "Final-confirmation protocol": current leading candidate (after W7, not final).
+# hypotheses.md, "Final result": final agent = candidate A (10-seed vote), unconfirmed (failed cf3).
 CANDIDATE = "dqn_dueling_gamma0999"
 CANDIDATE_LABEL = "Dueling + γ 0.999 (vote ensemble)"
 SEEDS_BASE = [0, 1, 2, 3, 4]
@@ -51,7 +51,7 @@ C_OTHER = "#9c9c9c"    # any other config / seed points
 C_TEXT = "#191919"
 C_POS = {"-1": "#ec4647", "0": "#bdbdbd", "0.5": "#a8c8f0", "1": "#5b9be6", "2": "#1f5fae"}
 
-# Verdicts recorded in results/hypotheses.md (W4, W6, W8, W9), shown next to the child.
+# Verdicts recorded in results/hypotheses.md (W4, W6, W8–W11), shown next to the child.
 VERDICTS = {
     ("single", "dqn_double"): "W4: not supported",
     ("wf3", "dqn_dueling_gamma0999_win24"): "W8: rejected",
@@ -61,6 +61,15 @@ VERDICTS = {
     ("wf3", "dqn_dueling_gamma0999_drop02"): "W9: memorisation only",
     ("wf3", "dqn_dueling_gamma0999_steps150k"): "W9: memorisation only",
     ("wf3", "dqn_dueling_gamma0999_wd1e-4"): "W9: rejected (exact no-op)",
+    ("wf3", "dqn_dueling_gamma0999_clip5_rv"): "W10: worse",
+    ("wf3", "dqn_dueling_gamma0999_clip5_tech"): "W10: worse",
+    ("wf3", "dqn_dueling_gamma0999_clip5_time"): "W10: inconclusive",
+    ("wf3", "dqn_dueling_gamma0999_clip5_drop02_rv"): "W10: inconclusive",
+    ("wf3", "dqn_dueling_gamma0999_clip5_drop02_tech"): "W10: better",
+    ("wf3", "dqn_dueling_gamma0999_clip5_drop02_time"): "W10: better",
+    ("wf3", "dqn_dueling_gamma0999_rexcess"): "W11: inconclusive",
+    ("wf3", "dqn_dueling_gamma0999_rtrade"): "W11: inconclusive",
+    ("wf3", "dqn_dueling_gamma0999_rdd"): "W11: inconclusive",
 }
 
 plt.rcParams.update({
